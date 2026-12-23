@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>江湖行 · 本地冒烟测试</title>
+<base href="../">
+<link rel="stylesheet" href="style.css">
+<body>
+<div id="game"></div><dialog id="popup"></dialog><div id="toast"></div>
+<output>RUNNING</output>
+<script src="game.js"></script>
+<script src="icons.js"></script>
+<script>
+// Never touch the player's storage, even if this test is opened manually.
+const memory=new Map();
+Object.defineProperty(window,'localStorage',{value:{
+  getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,String(v))
+}});
+memory.set('jianghu.v1.sound','off');
+const old=Jianghu.create();
+delete old.secrets;delete old.offers;delete old.seals;
+Object.assign(old,{name:'旧档',lv:6,cleared:2,progress:[2,3,0,0],attr:[12,8,8,6],inventory:[3,3,1,1],learned:{0:3,18:2},slots:[0],passive:18});
+memory.set('jianghu.v1.0',JSON.stringify(old));
+window.confirm=()=>true;
+Math.random=()=>.7;
+</script>
+<script src="ui.js"></script>
+<script>
+const report=document.querySelector('output');
+try {
+  function check(v,msg){if(!v)throw Error(msg)}
+  function click(action){
+    const el=(modal.open?modal:root).querySelector('[data-a="'+action+'"]');
+    check(el&&!el.disabled&&el.getClientRects().length,'无法操作 '+action);el.click();
+  }
+  check(g.name==='旧档'&&g.secrets,'迁移失败');
+  check(g.seals.join(',')==='true,true,false,false','旧档四方印迁移失败');
+  check(memory.get('jianghu.v1.0')===JSON.stringify(old),'仅打开页面不应写回旧档');
+  click('explore');click('choose:0');click('map');click('travel:1');
+  click('explore');click('choose:1');click('map');click('travel:0');click('rest');
+  click('quest');check(modal.textContent.includes('渡资与渡曲'),'传闻缺失');click('waitNight');
+  click('explore');click('choose:0');click('turn:0');click('save');click('store:1');click('close');
+  click('turn:run');click('save');click('load:1');
+  check(g.fight.turn===2&&g.fight.kind==='ferry','战斗读档失败');
+  for(let i=0;i<60&&g.fight;i++)click(J.heavy(g.fight)?'turn:guard':'turn:0');
+  check(!g.learned[24]&&g.offers.length===1,'隐藏奖励被自动学习');
+  click('offer:0');click('preview:24');click('close');
+  click('save');click('store:2');click('close');
+  click('skills');click('offer:0');click('preview:24');click('accept:0');
+  check(g.passive===18&&g.learned[24]===1,'仅学习不应换心法');
+  click('save');click('load:2');
+  check(!g.learned[24]&&g.offers.length===1,'待研习读档失败');
+  click('offer:0');click('preview:24');click('accept:1');
+  click('skills');click('filter:心法');click('train:24');click('close');
+  check(g.passive===24&&g.learned[24]===2,'隐藏心法异常');
+  click('duel');click('turn:guard');check(root.textContent.includes('潮生蓄势'),'蓄势提示缺失');
+  click('turn:basic');
+  check(!g.fight?.charged,'蓄势未释放');
+  click('settings');click('reset');
+  check(!g.offers.length&&!Object.keys(g.learned).length&&g.passive===null,'开局已有武学');
+  click('skills');check(!modal.querySelector('[data-a^="offer:"]'),'开局已有传承');click('close');
+  click('map');
+  check(modal.querySelectorAll('.region:not(:disabled)').length===4,'开局地图有锁');
+  check(modal.textContent.includes('极险')&&modal.textContent.includes('35–37'),'雪峰风险缺失');
+  check(modal.querySelector('.content').scrollWidth<=modal.querySelector('.content').clientWidth,'地图溢出');
+  click('travel:3');click('explore');
+  check(g.area===3&&g.fight.level===8&&root.textContent.includes('Lv.8'),'雪峰等级异常');
+  click('turn:basic');check(g.hp===63,'雪峰普攻与地图不符');
+  click('turn:run');click('map');click('travel:2');click('explore');
+  check(root.textContent.includes('夺镖险道'),'山寨奇遇缺失');
+  click('choose:1');click('quest');click('travel:1');click('explore');
+  check(root.textContent.includes('竹阵步谱'),'竹阵奇遇缺失');
+  click('choose:0');click('map');click('travel:0');
+  check(g.area===0&&!g.cleared&&!g.offers.length,'无武学回村失败');
+  click('settings');click('reset');
+  click('duel');click('turn:guard');
+  for(let i=0;i<12&&g.fight;i++)click('turn:basic');
+  check(g.wins===1&&!g.offers.length&&!Object.keys(g.learned).length,'无武学战斗失败');
+  click('settings');click('reset');
+  click('explore');check(g.event.id===25&&!g.offers.length,'首次探索应先遇村民');
+  click('choose:2');click('visit');click('choose:1');
+  click('save');click('store:1');click('close');
+  click('choose:1');click('save');click('load:1');
+  check(g.event.id===27&&!g.offers.length,'郎中对话读档失败');
+  click('choose:0');
+  check(g.offers.length===1&&g.passive===null,'心法应等待玩家学习');
+  click('offer:0');
+  check(modal.querySelectorAll('[data-a^="preview:"]').length===2,'郎中传承范围异常');
+  click('preview:18');click('reselect');click('preview:21');click('accept:1');
+  check(g.passive===21&&!g.learned[18],'郎中心法重选失败');
+  click('visit');click('choose:0');click('choose:0');
+  click('skills');click('offer:0');click('preview:1');click('accept:1');
+  check(g.slots[0]===1,'入门拳掌未装备');
+  click('explore');
+  for(let i=0;i<8&&g.fight;i++)click('turn:1');
+  click('rest');click('duel');
+  for(let i=0;i<20&&g.fight;i++)click(J.heavy(g.fight)?'turn:guard':'turn:1');
+  check(g.cleared===1&&g.offers.length===1&&!g.learned[2],'首领奖励应保留到选定后学习');
+  click('offer:0');click('preview:2');click('accept:1');
+  click('shop');click('library');
+  check(!modal.textContent.includes('寒星剑'),'村中书摊跨区售书');
+  click('close');click('map');click('travel:3');
+  click('shop');click('library');click('filter:剑法');click('preview:6');
+  const before=g.coin;click('accept:1');
+  check(g.coin===before-80&&g.slots.join(',')==='1,2,6','购买并装备失败');
+  click('map');click('travel:1');click('rest');click('duel');
+  const energy=g.mp;
+  click('turn:2');check(g.fight.poison===2&&g.mp===energy-10,'主动点选青蜂针失败');
+  click('save');click('store:3');click('close');click('turn:run');click('save');click('load:3');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'2'}));
+  check(g.fight.weak===1&&g.mp===energy-20,'读档后键盘选择伏虎拳失败');
+  click('turn:6');click('turn:run');click('duel');click('turn:6');click('turn:6');
+  const disabled=root.querySelector('[data-a="turn:6"]');
+  check(disabled.disabled&&disabled.textContent.includes('内力不足'),'缺少内力不足提示');
+  const snapshot=JSON.stringify(g);disabled.click();
+  check(snapshot===JSON.stringify(g),'不可用的招式推进了回合');
+  click('turn:run');click('schools');
+  check(modal.textContent.includes('飞羽门')&&modal.textContent.includes('镇岳堂')&&modal.textContent.includes('栖雪剑宗'),'三派介绍缺失');
+  click('explore');click('choose:0');click('schools');
+  window.confirm=()=>false;click('pledge:0');check(!g.sect,'取消拜师失败');
+  window.confirm=()=>true;click('pledge:0');check(g.sect.id===0,'拜师失败');
+  click('offer:0');click('preview:14');click('accept:0');
+  click('skills');click('train:2');click('close');
+  click('map');click('travel:0');
+  for(let i=0;i<2;i++){
+    click('rest');click('duel');
+    for(let j=0;j<12&&g.fight;j++)click('turn:2');
+  }
+  click('schools');click('travel:1');click('schools');click('consult');
+  check(g.sect.promoted,'回师门传功失败');
+  click('offer:0');click('preview:16');click('accept:0');
+  click('save');click('store:3');click('close');click('save');click('load:3');
+  check(g.sect.id===0&&g.sect.promoted&&g.learned[16]&&!g.learned[25],'门派进度读档失败');
+  // Corroborate the full engine tests with a late-game sample at the trial entrance.
+  const senior=JSON.parse(JSON.stringify(g));
+  senior.seals[1]=true;senior.lv=10;senior.attr=[16,16,10,12];senior.learned[16]=3;
+  senior.slots=[16,2];senior.hp=J.power(senior).hp;senior.mp=J.power(senior).mp;
+  memory.set('jianghu.v1.2',JSON.stringify(senior));
+  click('save');click('load:2');click('schools');click('consult');
+  check(g.fight?.kind==='master'&&g.fight.name==='叶听雨','门派试炼未启动');
+  for(let i=0;i<25&&g.fight;i++)click(J.heavy(g.fight)?'turn:guard':'turn:16');
+  check(g.sect.mastered&&!g.learned[25],'绝学应等待研习');
+  click('schools');click('offer:'+g.offers.findIndex(o=>o.kind==='secret'));
+  check(modal.querySelectorAll('[data-a^="preview:"]').length===1,'试炼传承范围错误');
+  click('preview:25');click('accept:1');
+  check(g.slots.includes(25)&&!g.learned[26]&&!g.learned[27],'绝学装备有误');
+  check(document.documentElement.scrollWidth<=innerWidth,'首屏横向溢出');
+  report.textContent='PASS Jianghu browser test';
+} catch(error){report.textContent='FAIL '+error.message}
+</script>
+</body>
+</html>
