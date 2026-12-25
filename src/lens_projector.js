@@ -164,12 +164,31 @@
           : '铁坯由暗红转亮赤，锤下回弹渐生韧劲';
       }
 
+      let marginAdvice = null;
+      if (hasOp05) {
+        const safeHeadroom = estLow - hiddenState.current_stress;
+        if (safeHeadroom >= 36) {
+          marginAdvice = domain === 'ferry'
+            ? '听微知著：船骨余力尚宽，猛催抢渡亦裕如无虞'
+            : '听微知著：炉温余量尚宽，猛催重锤亦裕如无虞';
+        } else if (safeHeadroom >= 20) {
+          marginAdvice = domain === 'ferry'
+            ? '听微知著：暗流渐紧，温催尚可稳进，猛催恐致崩裂'
+            : '听微知著：火候渐紧，温催尚可稳进，猛催恐致炸炉';
+        } else {
+          marginAdvice = domain === 'ferry'
+            ? '听微知著：已抵极境边缘，宜速折篙泄压或见好收手'
+            : '听微知著：已抵极境边缘，宜速淬水泄压或见好收手';
+        }
+      }
+
       perceived.fuzzy_band = {
         halfWidth: halfBand,
         estLow,
         estHigh,
         narrowedByOp05: hasOp05,
         stressSign,
+        marginAdvice,
       };
     }
 

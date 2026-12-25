@@ -168,6 +168,10 @@ html, body {
   color: var(--ink-primary);
 }
 
+.encounter-banner.hidden {
+  display: none;
+}
+
 .encounter-banner-head {
   display: flex;
   justify-content: space-between;

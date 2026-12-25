@@ -341,6 +341,8 @@
         immunity_cap: C.LICENSE_IMMUNITY_CAP, // 29
         revoked: false,
       });
+      S.recordReputationEntry(envelope.ledger, '官府邸报', '青溪县户房核发朱印牙帖，准予执凭居间行用');
+      S.recordReputationEntry(envelope.ledger, '牙行内参', '新晋牙人执帖登册，坊市小节盘诘可免');
       S.advanceTicks(envelope.clock, actor, 2);
       const prose = '我备足纹银求得一张盖着县衙红印的【官发牙帖】，自此寻常市井微澜与胥吏盘剥皆可凭帖免灾！';
       envelope.story_log.push(prose);
@@ -399,6 +401,23 @@
       return { ok: true, prose };
     }
     return { ok: false, reason: '此物乃信物凭证，不宜轻易毁弃吞服' };
+  }
+
+  /**
+   * Zero-time Drawer Equip & Discard Operations
+   */
+  function setPrimaryPendantInBag(envelope, slotIndex) {
+    if (envelope.game_over) return { ok: false, reason: '此生已结卷' };
+    const inLock = Boolean(envelope.in_encounter_lock || envelope.active_encounter);
+    return S.setPrimaryPendant(envelope.actor, slotIndex, { inEncounterLock: inLock });
+  }
+
+  function discardDrawerItem(envelope, bucket, slotIndex) {
+    if (envelope.game_over) return { ok: false, reason: '此生已结卷' };
+    if ((envelope.in_encounter_lock || envelope.active_encounter) && bucket === 'pendants') {
+      return { ok: false, reason: '对局交锋之际不可随意弃置随身兵刃' };
+    }
+    return S.removeDrawerItem(envelope.actor, bucket, slotIndex);
   }
 
   /**
@@ -514,6 +533,7 @@
     S.advanceTicks(envelope.clock, actor, 3);
 
     const teacherName = npc ? npc.name : '老师傅';
+    S.recordReputationEntry(envelope.ledger, '门派恩仇录', '奉束脩拜于' + teacherName + '门下，习得正统《' + tpl.name + '》');
     const prose = '我奉上束脩诚心求教，得' + teacherName + '亲授正统法门《' + tpl.name + '》，往日粗浅体悟融会贯通，眼界陡然开阔！';
     envelope.story_log.push(prose);
     return { ok: true, skill: skillEntry, costWen, prose };
@@ -694,6 +714,7 @@
             // lethal_vendetta -> Launches high-stakes Prototype A06 vengeance ambush or heavy trauma + warrant!
             actor.hp = Math.max(25, actor.hp - 22);
             actor.internal_trauma = S.clamp(actor.internal_trauma + 20, 0, 100);
+            S.recordReputationEntry(envelope.ledger, '门派恩仇录', '昔年宿怨苦主缟素登门讨还血债，惊动四邻');
             reckoningNotes.push('【血债登门】昔日走眼漏诊埋下的【' + trig.hidden_flaw_tag + '】酿成惨死大祸，苦主同门一身缟素提刀破门寻仇，闭关轰然中断！');
           }
         }
@@ -756,6 +777,9 @@
     dockCarrySacks,
     buyFromPriceTable,
     usePackSlotItem,
+    setPrimaryPendantInBag,
+    discardDrawerItem,
+    resolveFastTrackEncounter: M.resolveFastTrackEncounter,
     triggerBailiffCheck,
     fleeCrossRegion,
     learnOrthodoxSkill,

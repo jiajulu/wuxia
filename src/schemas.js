@@ -237,7 +237,40 @@
       list[replaceIdx] = deepClone(item);
       return { ok: true, replaced: removed };
     }
-    return { ok: false, full: true, reason: '分仓已满，需择一旧物弃置顶替' };
+    return { ok: false, full: true, reason: '随身槽位已满，请先展匣弃置或腾空旧物' };
+  }
+
+  function removeDrawerItem(actor, bucket, slotIdx) {
+    if (!actor || !actor.drawer || !Array.isArray(actor.drawer[bucket])) {
+      return { ok: false, reason: '未知分仓' };
+    }
+    const list = actor.drawer[bucket];
+    if (typeof slotIdx !== 'number' || slotIdx < 0 || slotIdx >= list.length) {
+      return { ok: false, reason: '该槽位并无物件可弃' };
+    }
+    const removed = list.splice(slotIdx, 1)[0];
+    return { ok: true, removed };
+  }
+
+  function setPrimaryPendant(actor, slotIdx, opts) {
+    const options = opts || {};
+    if (options.inEncounterLock) {
+      return {
+        ok: false,
+        lockedInEncounter: true,
+        reason: '对局交锋之中不可凭空换佩，局内换刃须耗整拍并露破绽',
+      };
+    }
+    const list = actor && actor.drawer && Array.isArray(actor.drawer.pendants) ? actor.drawer.pendants : null;
+    if (!list || typeof slotIdx !== 'number' || slotIdx < 0 || slotIdx >= list.length) {
+      return { ok: false, reason: '所选腰挂槽并无器物' };
+    }
+    if (slotIdx === 0) {
+      return { ok: true, primary: list[0] };
+    }
+    const chosen = list.splice(slotIdx, 1)[0];
+    list.unshift(chosen);
+    return { ok: true, primary: list[0] };
   }
 
   function pruneExpiredIntel(actor, currentTick) {
@@ -422,6 +455,41 @@
     };
   }
 
+  function createDefaultReputationSources(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      官府邸报: Array.isArray(src.官府邸报) ? deepClone(src.官府邸报).slice(-8) : [],
+      瓦舍说书: Array.isArray(src.瓦舍说书) ? deepClone(src.瓦舍说书).slice(-8) : [],
+      牙行内参: Array.isArray(src.牙行内参) ? deepClone(src.牙行内参).slice(-8) : [],
+      门派恩仇录: Array.isArray(src.门派恩仇录) ? deepClone(src.门派恩仇录).slice(-8) : [],
+    };
+  }
+
+  function recordReputationEntry(ledger, sourceKey, text) {
+    if (!ledger) return false;
+    if (!ledger.reputation_sources) {
+      ledger.reputation_sources = createDefaultReputationSources();
+    }
+    const list = ledger.reputation_sources[sourceKey];
+    if (!Array.isArray(list) || !text) return false;
+    if (list[list.length - 1] !== text) {
+      list.push(String(text));
+      if (list.length > 8) list.shift();
+    }
+    return true;
+  }
+
+  function validateActorName(rawName) {
+    const trimmed = String(rawName == null ? '' : rawName).trim();
+    if (!/^[\u4e00-\u9fa5]{2,8}$/.test(trimmed) || /你/.test(trimmed)) {
+      return {
+        ok: false,
+        reason: '江湖姓名须为二至八个纯汉字，且不可含第二人称字眼',
+      };
+    }
+    return { ok: true, name: trimmed };
+  }
+
   function createPersonaLedger(opts) {
     const o = opts || {};
     return {
@@ -443,6 +511,7 @@
         },
         deepClone(o.official_heat || {})
       ),
+      reputation_sources: createDefaultReputationSources(o.reputation_sources),
       status_titles: Array.isArray(o.status_titles) ? deepClone(o.status_titles) : [],
       fated_npcs: o.fated_npcs ? deepClone(o.fated_npcs) : createDefaultFatedNpcs(),
       rumor_queue: Array.isArray(o.rumor_queue) ? deepClone(o.rumor_queue) : [],
@@ -489,6 +558,7 @@
       ledger.status_titles.forEach((t) => {
         if (t.issuer_region === region) t.revoked = true;
       });
+      recordReputationEntry(ledger, '官府邸报', '急递红签：逆案震动州县，沿途军马奉檄合围');
       return { changed: true, heat: 100, bucket: getHeatBucket(100) };
     }
 
@@ -500,12 +570,16 @@
       };
     }
 
-    const nextHeat = clamp((ledger.official_heat[region][persona] || 0) + (event.delta || 0), 0, 100);
+    const prevHeat = ledger.official_heat[region][persona] || 0;
+    const nextHeat = clamp(prevHeat + (event.delta || 0), 0, 100);
     ledger.official_heat[region][persona] = nextHeat;
-    if (nextHeat >= 70) {
+    if (prevHeat < 70 && nextHeat >= 70) {
       ledger.status_titles.forEach((t) => {
         if (t.issuer_region === region && t.persona_id === persona) t.revoked = true;
       });
+      recordReputationEntry(ledger, '官府邸报', '州府下发海捕文书，严令津渡盘查形迹');
+    } else if (prevHeat < 30 && nextHeat >= 30) {
+      recordReputationEntry(ledger, '官府邸报', '县衙张贴协查拘票，坊市捕快按册寻人');
     }
     return {
       changed: true,
@@ -710,12 +784,16 @@
     forgetLowTierSkill,
     mountOperatorToSkill,
     addDrawerItem,
+    removeDrawerItem,
+    setPrimaryPendant,
     pruneExpiredIntel,
     createWorldClock,
     getClockBreakdown,
     advanceTicks,
     stepDwellClock,
     createPersonaLedger,
+    recordReputationEntry,
+    validateActorName,
     getOfficialHeat,
     getHeatBucket,
     hasValidLicenseImmunity,

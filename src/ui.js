@@ -38,6 +38,15 @@
     intel: '市井耳目',
   };
 
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
   function bootBrowserUI() {
     if (typeof document === 'undefined') return null;
 
@@ -150,9 +159,9 @@
         const rWord = enc.retreat <= 0 ? '背水无退' : ('退路余' + C.intToClassical(enc.retreat) + '步');
         const qiWord = enc.qi >= 5 ? '气机充沛如虹' : enc.qi >= 3 ? '气机流转渐盛' : '气机初凝';
         const enemyFlawWord = enc.enemy.flaw >= 2 ? '敌门户已乱（破绽' + C.intToClassical(enc.enemy.flaw) + '处）' : enc.enemy.flaw === 1 ? '敌微露一隙破绽' : '敌架势严密';
-        const op05Line = enc.op05_hint ? '<div class="encounter-banner-sub">' + enc.op05_hint + '</div>' : '';
+        const op05Line = enc.op05_hint ? '<div class="encounter-banner-sub">' + escapeHtml(enc.op05_hint) + '</div>' : '';
         return (
-          '<div class="encounter-banner-head"><span>【双盲拆招】' + enc.title + ' · 对手：' + enc.enemy.name + '</span><span>' + dWord + ' ｜ ' + rWord + '</span></div>' +
+          '<div class="encounter-banner-head"><span>【双盲拆招】' + escapeHtml(enc.title) + ' · 对手：' + escapeHtml(enc.enemy.name) + '</span><span>' + dWord + ' ｜ ' + rWord + '</span></div>' +
           '<div class="encounter-banner-sub">' + qiWord + ' ｜ ' + enemyFlawWord + ' ｜ 我方破绽' + C.intToClassical(enc.self_flaw) + '处</div>' +
           op05Line
         );
@@ -161,7 +170,7 @@
         const wWord = '剩余容错' + C.intToClassical(enc.window_left) + '机';
         const candCount = C.intToClassical(enc.remaining_candidate_ids.length);
         return (
-          '<div class="encounter-banner-head"><span>【黑箱排错】' + enc.title + '</span><span>' + wWord + '</span></div>' +
+          '<div class="encounter-banner-head"><span>【黑箱排错】' + escapeHtml(enc.title) + '</span><span>' + wWord + '</span></div>' +
           '<div class="encounter-banner-sub">疑似症结尚存' + candCount + '端，可先低耗探查或轻剂试药剪除伪支</div>'
         );
       }
@@ -177,16 +186,19 @@
         );
         const qState = enc.quality >= enc.master_q ? '已臻绝品火候' : enc.quality >= enc.target_q ? '已过合格成色' : '成色尚待催进';
         const reliefLeft = C.intToClassical(Math.max(0, C.PROTO_C_RELIEF_MAX_USES - enc.relief_used));
-        const bandNote = proj.fuzzy_band && proj.fuzzy_band.narrowedByOp05 ? '（听微知著已收窄极值感知）' : '';
+        const marginLine = proj.fuzzy_band && proj.fuzzy_band.narrowedByOp05 && proj.fuzzy_band.marginAdvice
+          ? '<div class="encounter-banner-sub">' + escapeHtml(proj.fuzzy_band.marginAdvice) + '</div>'
+          : '';
         return (
-          '<div class="encounter-banner-head"><span>【阈值逼近】' + enc.title + '</span><span>' + qState + '</span></div>' +
-          '<div class="encounter-banner-sub">' + (proj.fuzzy_band ? proj.fuzzy_band.stressSign : '') + bandNote + ' ｜ 泄压尚余' + reliefLeft + '次</div>'
+          '<div class="encounter-banner-head"><span>【阈值逼近】' + escapeHtml(enc.title) + '</span><span>' + qState + '</span></div>' +
+          '<div class="encounter-banner-sub">' + escapeHtml(proj.fuzzy_band ? proj.fuzzy_band.stressSign : '') + ' ｜ 泄压尚余' + reliefLeft + '次</div>' +
+          marginLine
         );
       }
       if (enc.type === 'D') {
-        const tagSummary = enc.parties.map((p) => p.name + '「' + p.demand_tag + '」').join(' · ');
+        const tagSummary = enc.parties.map((p) => escapeHtml(p.name) + '「' + escapeHtml(p.demand_tag) + '」').join(' · ');
         return (
-          '<div class="encounter-banner-head"><span>【多方盘道】' + enc.title + '</span><span>底牌博弈</span></div>' +
+          '<div class="encounter-banner-head"><span>【多方盘道】' + escapeHtml(enc.title) + '</span><span>底牌博弈</span></div>' +
           '<div class="encounter-banner-sub">在场诉求：' + tagSummary + '（可点底部态势条随时查验心记匣）</div>'
         );
       }
@@ -462,7 +474,7 @@
             sub: canFast ? '随手一拍速结行活' : DOMAIN_LABELS[e.domain] + '博弈',
             run: () => {
               if (canFast) {
-                stepAndRefresh(() => ENG.resolveFastTrackEncounter(currentEnvelope, e.id));
+                stepAndRefresh(() => M.resolveFastTrackEncounter(currentEnvelope, e.id));
               } else {
                 stepAndRefresh(() => M.startEncounter(currentEnvelope, e.id));
               }
@@ -512,14 +524,14 @@
           run: () => stepAndRefresh(() => ENG.dockCarrySacks(currentEnvelope)),
         });
 
-        // Key Price Table Purchases by context
+        // Key Price Table Purchases by context (never silently overwrite slot 0!)
         const shopKeys = ['coarse_cake', 'hot_noodles', 'bruise_plaster', 'coarse_chopper', 'coarse_grind', 'inn_bunk', 'cleanse_decoction', 'standard_saber', 'broker_license'];
         shopKeys.forEach((k) => {
           const item = C.PRICE_TABLE[k];
           actions.push({
             label: '置办 · ' + item.name,
             sub: '市价' + C.formatClassicalSilver(item.wen),
-            run: () => stepAndRefresh(() => ENG.buyFromPriceTable(currentEnvelope, k, 0)),
+            run: () => stepAndRefresh(() => ENG.buyFromPriceTable(currentEnvelope, k)),
           });
         });
 
@@ -634,13 +646,14 @@
 
       if (activeDrawerTab === 'bag') {
         let html = '';
+        const inCombatLock = Boolean(currentEnvelope.in_encounter_lock || currentEnvelope.active_encounter);
 
         // If inside Prototype D, show Party Demand Tags (<=6 chars) right at top!
         if (currentEnvelope.active_encounter && currentEnvelope.active_encounter.type === 'D') {
           const parties = currentEnvelope.active_encounter.parties || [];
           html += '<div class="drawer-section"><h3>盘道在场各方诉求签</h3><div class="party-tags-row">';
           parties.forEach((p) => {
-            html += '<span class="party-demand-chip">' + p.name + '：<strong>' + p.demand_tag + '</strong></span>';
+            html += '<span class="party-demand-chip">' + escapeHtml(p.name) + '：<strong>' + escapeHtml(p.demand_tag) + '</strong></span>';
           });
           html += '</div></div>';
         }
@@ -654,8 +667,16 @@
           } else {
             const wear = p.edge_wear || 0;
             const wearText = wear >= 85 ? '崩裂待淬' : wear >= 40 ? '刃口微卷' : '寒锋完好';
-            html += '<div class="slot-card"><div class="slot-title">' + p.name + (i === 0 ? '（主佩）' : '（副佩）') + '</div>' +
-              '<div>器况：' + wearText + (p.motto ? ' · 「' + p.motto + '」' : '') + '</div></div>';
+            const primaryBtn = i > 0
+              ? '<button type="button" class="ink-pill-btn pendant-primary-btn" data-idx="' + i + '"' +
+                (inCombatLock ? ' disabled title="局内换刃须耗一拍"' : '') + '>' +
+                (inCombatLock ? '设为主佩（局内换刃耗一拍）' : '设为主佩') + '</button>'
+              : '';
+            const discardBtn = '<button type="button" class="ink-pill-btn drawer-discard-btn" data-bucket="pendants" data-idx="' + i + '"' +
+              (inCombatLock ? ' disabled' : '') + '>弃置</button>';
+            html += '<div class="slot-card"><div class="slot-title">' + escapeHtml(p.name) + (i === 0 ? '（主佩）' : '（副佩）') + '</div>' +
+              '<div>器况：' + wearText + (p.motto ? ' · 「' + escapeHtml(p.motto) + '」' : '') + '</div>' +
+              '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">' + primaryBtn + discardBtn + '</div></div>';
           }
         }
         html += '</div></div>';
@@ -667,9 +688,12 @@
           if (!item) {
             html += '<div class="slot-card empty-slot">空置行囊格</div>';
           } else {
-            html += '<div class="slot-card"><div class="slot-title">' + item.name + '</div>' +
-              '<div>' + (item.desc || '随身行囊杂物') + '</div>' +
-              '<button type="button" class="ink-pill-btn pack-use-btn" data-idx="' + i + '" style="margin-top:6px;">取用或兑钱</button></div>';
+            html += '<div class="slot-card"><div class="slot-title">' + escapeHtml(item.name) + '</div>' +
+              '<div>' + escapeHtml(item.desc || '随身行囊杂物') + '</div>' +
+              '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="ink-pill-btn pack-use-btn" data-idx="' + i + '">取用或兑钱</button>' +
+              '<button type="button" class="ink-pill-btn drawer-discard-btn" data-bucket="pack" data-idx="' + i + '">弃置</button>' +
+              '</div></div>';
           }
         }
         html += '</div></div>';
@@ -683,16 +707,44 @@
           } else {
             const ttlWord = LP.getIntelFuzzyTtlLabel(card, clock.tick);
             const soldOnce = (card.sold_count || 0) >= 1;
-            html += '<div class="slot-card"><div class="slot-title">' + card.title + ' · 【' + ttlWord + '】</div>' +
-              '<div>' + card.summary + '</div>' +
+            html += '<div class="slot-card"><div class="slot-title">' + escapeHtml(card.title) + ' · 【' + escapeHtml(ttlWord) + '】</div>' +
+              '<div>' + escapeHtml(card.summary) + '</div>' +
               (soldOnce ? '<div class="high-risk-stamp">[已售一次·再售败露高危]</div>' : '') +
-              '<div style="margin-top:6px;"><button type="button" class="ink-pill-btn intel-sell-btn" data-idx="' + i + '">' +
-              (soldOnce ? '四成折价险售二家' : '暗处独家脱手换银') + '</button></div></div>';
+              '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="ink-pill-btn intel-sell-btn" data-idx="' + i + '">' +
+              (soldOnce ? '四成折价险售二家' : '暗处独家脱手换银') + '</button>' +
+              '<button type="button" class="ink-pill-btn drawer-discard-btn" data-bucket="intel" data-idx="' + i + '">弃置</button>' +
+              '</div></div>';
           }
         }
         html += '</div></div>';
 
         els.drawerBody.innerHTML = html;
+
+        els.drawerBody.querySelectorAll('.pendant-primary-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.idx);
+            const res = ENG.setPrimaryPendantInBag(currentEnvelope, idx);
+            if (!res.ok) showToast(res.reason);
+            else showToast('已将【' + res.primary.name + '】移作主佩');
+            autoPersist();
+            renderAll();
+            renderDrawerContent();
+          });
+        });
+
+        els.drawerBody.querySelectorAll('.drawer-discard-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bucket = btn.dataset.bucket;
+            const idx = Number(btn.dataset.idx);
+            const res = ENG.discardDrawerItem(currentEnvelope, bucket, idx);
+            if (!res.ok) showToast(res.reason);
+            else showToast('已弃置旧物，腾出随身格位');
+            autoPersist();
+            renderAll();
+            renderDrawerContent();
+          });
+        });
 
         els.drawerBody.querySelectorAll('.pack-use-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -724,10 +776,10 @@
         const oddNote = (actor.dingli % 2 === 1) ? '（奇数定力额外赋予半分定境抗诱之功）' : '';
 
         let html = '<div class="drawer-section"><h3>先天命格与心神容量</h3>' +
-          '<div>姓名：<strong>' + actor.name + '</strong> ｜ 筋骨：' + C.intToClassical(actor.jingu) +
+          '<div>姓名：<strong>' + escapeHtml(actor.name) + '</strong> ｜ 筋骨：' + C.intToClassical(actor.jingu) +
           ' · 灵觉：' + C.intToClassical(actor.lingjue) + ' · 定力：' + C.intToClassical(actor.dingli) + oddNote + '</div>' +
           '<div>心神负荷：已占' + C.intToClassical(used) + '槽 ／ 共' + C.intToClassical(cap) + '槽' +
-          (actor.disciples.length > 0 ? ' ｜ 亲传学徒：' + actor.disciples.map((d) => d.name).join('、') : '') + '</div></div>';
+          (actor.disciples.length > 0 ? ' ｜ 亲传学徒：' + actor.disciples.map((d) => escapeHtml(d.name)).join('、') : '') + '</div></div>';
 
         html += '<div class="drawer-section"><h3>已习之【术】与跨界【理】装配</h3><div class="slot-grid">';
         if (actor.skills.length === 0) {
@@ -735,22 +787,22 @@
         } else {
           actor.skills.forEach((sk) => {
             const tierWord = sk.tier === 0 ? '野路子初术（占一槽）' : ('正统' + C.intToClassical(sk.tier) + '阶（占两槽）');
-            const flawHtml = sk.flaw_label ? '<div class="high-risk-stamp">瑕疵：' + sk.flaw_label + '</div>' : '';
-            let opSelectHtml = '<div style="margin-top:6px;"><select class="ink-select op-mount-sel" data-skid="' + sk.id + '"><option value="">未挂载元算子</option>';
+            const flawHtml = sk.flaw_label ? '<div class="high-risk-stamp">瑕疵：' + escapeHtml(sk.flaw_label) + '</div>' : '';
+            let opSelectHtml = '<div style="margin-top:6px;"><select class="ink-select op-mount-sel" data-skid="' + escapeHtml(sk.id) + '"><option value="">未挂载元算子</option>';
             actor.unlocked_operators.forEach((opId) => {
               const opMeta = TB.OPERATORS_CATALOG[opId];
               const sel = sk.mounted_operator === opId ? ' selected' : '';
-              opSelectHtml += '<option value="' + opId + '"' + sel + '>挂载【' + (opMeta ? opMeta.name : opId) + '】（加一槽）</option>';
+              opSelectHtml += '<option value="' + escapeHtml(opId) + '"' + sel + '>挂载【' + escapeHtml(opMeta ? opMeta.name : opId) + '】（加一槽）</option>';
             });
             opSelectHtml += '</select></div>';
 
             const forgetBtn = sk.tier <= 2
-              ? '<button type="button" class="ink-pill-btn forget-skill-btn" data-skid="' + sk.id + '" style="margin-top:6px;">荒疏忘却（退还槽位）</button>'
+              ? '<button type="button" class="ink-pill-btn forget-skill-btn" data-skid="' + escapeHtml(sk.id) + '" style="margin-top:6px;">荒疏忘却（退还槽位）</button>'
               : '';
 
-            html += '<div class="slot-card"><div class="slot-title">《' + sk.name + '》 · ' + DOMAIN_LABELS[sk.domain] + '</div>' +
+            html += '<div class="slot-card"><div class="slot-title">《' + escapeHtml(sk.name) + '》 · ' + escapeHtml(DOMAIN_LABELS[sk.domain] || '') + '</div>' +
               '<div>' + tierWord + '</div>' +
-              '<div style="font-size:0.8rem;color:var(--ink-muted);">「' + (sk.motto || '') + '」</div>' +
+              '<div style="font-size:0.8rem;color:var(--ink-muted);">「' + escapeHtml(sk.motto || '') + '」</div>' +
               flawHtml + opSelectHtml + forgetBtn + '</div>';
           });
         }
@@ -760,12 +812,25 @@
         html += '<div class="drawer-section"><h3>青溪渡宿命人物志</h3><div class="slot-grid">';
         Object.values(ledger.fated_npcs).forEach((npc) => {
           const impText = npc.shared_imprints.length > 0
-            ? npc.shared_imprints.map((x) => x.tag).join('、')
+            ? npc.shared_imprints.map((x) => escapeHtml(x.tag)).join('、')
             : '尚无深交旧印';
           const relWord = npc.debt >= 20 ? '恩义深重' : npc.debt <= -20 ? '结怨生隙' : '萍水相逢';
-          html += '<div class="slot-card"><div class="slot-title">' + npc.title + ' · ' + npc.name + '</div>' +
+          html += '<div class="slot-card"><div class="slot-title">' + escapeHtml(npc.title) + ' · ' + escapeHtml(npc.name) + '</div>' +
             '<div>交情：' + relWord + '</div>' +
             '<div style="font-size:0.8rem;color:var(--ink-muted);">宿命烙印：' + impText + '</div></div>';
+        });
+        html += '</div></div>';
+
+        // Four-Source Reputation Ledger (官府邸报 / 瓦舍说书 / 牙行内参 / 门派恩仇录)
+        const repSources = ledger.reputation_sources || {};
+        html += '<div class="drawer-section"><h3>四源江湖风闻账本（真身马甲）</h3><div class="slot-grid">';
+        ['官府邸报', '瓦舍说书', '牙行内参', '门派恩仇录'].forEach((srcKey) => {
+          const items = Array.isArray(repSources[srcKey]) ? repSources[srcKey] : [];
+          const bodyText = items.length > 0
+            ? items.map((line) => '· ' + escapeHtml(line)).join('<br/>')
+            : '尚无记载流传';
+          html += '<div class="slot-card"><div class="slot-title">' + escapeHtml(srcKey) + '</div>' +
+            '<div style="font-size:0.82rem;color:var(--ink-muted);">' + bodyText + '</div></div>';
         });
         html += '</div></div>';
 
@@ -912,10 +977,16 @@
       });
     });
 
-    // Prelude creation submit
+    // Prelude creation submit (validate 2~8 Hanzi & zero second-person)
     els.preludeForm.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const nameVal = document.getElementById('prelude-name').value.trim() || '沈孤舟';
+      const rawInput = document.getElementById('prelude-name').value;
+      const checkName = S.validateActorName(rawInput);
+      if (!checkName.ok) {
+        showToast(checkName.reason);
+        return;
+      }
+      const nameVal = checkName.name;
       const t1 = document.getElementById('prelude-trace-one').value;
       const t2 = document.getElementById('prelude-trace-two').value;
       const dil = document.getElementById('prelude-dilemma').value || undefined;
@@ -1020,6 +1091,7 @@
   return {
     SEAL_DIGITS,
     DOMAIN_LABELS,
+    escapeHtml,
     bootBrowserUI,
   };
 });

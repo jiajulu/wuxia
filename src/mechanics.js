@@ -57,6 +57,7 @@
       if (activeSkill.tier === 1 && activeSkill.xp >= 100) {
         activeSkill.tier = 2;
         activeSkill.xp = 100;
+        S.recordReputationEntry(envelope.ledger, '瓦舍说书', '茶棚闲话提及青溪渡新出一位手艺小成的人物');
         const tpl = TB.ORTHODOX_SKILLS[activeSkill.id];
         if (tpl && tpl.unlock_op_at_tier2 && !actor.unlocked_operators.includes(tpl.unlock_op_at_tier2)) {
           actor.unlocked_operators.push(tpl.unlock_op_at_tier2);
@@ -94,6 +95,7 @@
           is_custom_named: false,
         };
         actor.skills.push(newSkill);
+        S.recordReputationEntry(envelope.ledger, '瓦舍说书', '渡口夜雨间传闻有白身苦汉于生死关头自悟野路奇招');
         envelope.pending_inscription = {
           kind: 'wild_skill',
           target_id: newSkill.id,
@@ -904,6 +906,7 @@
         },
         envelope.clock.decade_index
       );
+      S.recordReputationEntry(envelope.ledger, '门派恩仇录', '杏林暗记有人以虎狼药强压沉疴，恐结药怨后患');
       const xpNotes = grantDomainExperience(envelope, state.domain, 20, 1);
       finishEncounterCleanly(envelope, dark.prose, xpNotes);
       return { ok: true, finished: true, outcome: 'dark_door_planted', prose: dark.prose };
@@ -964,6 +967,9 @@
             base_value_wen: tpl.grants_intel.base_value_wen,
             sold_count: 0,
           }, 0);
+        }
+        if (outcome === 'masterwork') {
+          S.recordReputationEntry(envelope.ledger, '瓦舍说书', '青溪渡口盛传有人拿捏极境火候，成就不世绝活');
         }
         if (tpl.forges_weapon) {
           const newWp = Object.assign({}, tpl.forges_weapon);
@@ -1138,6 +1144,7 @@
         reported: false,
         delta: 0,
       });
+      S.recordReputationEntry(envelope.ledger, '牙行内参', '青溪茶寮居间调停三方口风，处事稳妥守信');
       const xpNotes = grantDomainExperience(envelope, 'intel', 35, 1);
       finishEncounterCleanly(envelope, tpl.clean_prose, xpNotes);
       return { ok: true, finished: true, outcome: 'clean_broker', earnedWen: earned, prose: tpl.clean_prose };
@@ -1185,6 +1192,7 @@
         },
         envelope.clock.decade_index
       );
+      S.recordReputationEntry(envelope.ledger, '牙行内参', '暗市密传有人两头哭穷做局套利，同行暗自留心');
       const xpNotes = grantDomainExperience(envelope, 'intel', 45, 1);
       finishEncounterCleanly(envelope, tpl.op02_bluff_prose, xpNotes);
       return { ok: true, finished: true, outcome: 'op02_bluff', earnedWen: earned, prose: tpl.op02_bluff_prose };
