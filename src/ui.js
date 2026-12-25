@@ -293,13 +293,17 @@
         ? '<b>赤手空拳</b>'
         : '<b>' + escapeHtml(wp.name) + '（损' + (wp.edge_wear || 0) + '%）</b>';
 
+      const badgeRight = ledger.status_titles.length > 0
+        ? ledger.status_titles[0].title
+        : '初涉青溪';
+
       return (
         '<aside class="frame">' + CORNERS +
         btn(
           'nav:profile',
           '<span class="portraitrow">' + icon('cloud') + pic(actor.face) + icon('cloud') + '</span>' +
           '<span class="name">' + escapeHtml(actor.name) + icon('edit') + '</span>' +
-          '<span class="rank"><b>' + escapeHtml(getActorTitle(actor)) + '</b><em></em>' + escapeHtml(heatInfo.label) + '</span>',
+          '<span class="rank"><b>' + escapeHtml(getActorTitle(actor)) + '</b><em></em>' + escapeHtml(badgeRight) + '</span>',
           'identity',
           false,
           '查看人物、头像姓名与宿命关系'
@@ -322,12 +326,12 @@
         ) +
         '<div class="rule"></div>' +
         '<div class="status-box">' +
-        '<div class="status-line"><span>主手兵刃</span>' + wpText + '</div>' +
-        '<div class="status-line"><span>当前伤病</span>' + injuryText + '</div>' +
+        '<div class="status-line"><span>兵刃</span>' + wpText + '</div>' +
+        '<div class="status-line"><span>伤病</span>' + injuryText + '</div>' +
         '</div>' +
         '<div class="wealth">' +
         '<div>' + icon('coin') + '铜钱<b>' + actor.wen + ' 文</b></div>' +
-        '<div class="' + (curHeat >= 30 ? 'heat-warn' : '') + '">' + icon('shield') + '官府风声<b>' + escapeHtml(heatInfo.label) + ' (' + curHeat + ')</b></div>' +
+        '<div class="' + (curHeat >= 30 ? 'heat-warn' : '') + '">' + icon('shield') + '风声<b>' + escapeHtml(heatInfo.label) + ' (' + curHeat + ')</b></div>' +
         '</div>' +
         btn('nav:bag', '随身行囊（' + actor.drawer.pendants.length + '佩·' + actor.drawer.pack.length + '囊·' + actor.drawer.intel.length + '信）' + icon('arrow'), 'profilebtn') +
         '</aside>'
@@ -791,23 +795,23 @@
         '<section class="actions">' +
         btn(
           'submenu:jobs',
-          icon('sword') + '<span class="action-label"><span>事件差事</span><small>本地 ' + nodeEncCount + ' 桩活计可接</small></span>',
+          icon('sword') + '<span class="action-label"><span>事件差事</span><small>' + nodeEncCount + ' 桩活计可接</small></span>',
           'action main'
         ) +
         btn(
           'submenu:rest',
-          icon('lotus') + '<span class="action-label"><span>打工休整</span><small>扛包赚钱 · 歇脚治伤</small></span>',
+          icon('lotus') + '<span class="action-label"><span>打工休整</span><small>扛包·歇脚治伤</small></span>',
           'action'
         ) +
         btn(
           'submenu:shop',
-          icon('shop') + '<span class="action-label"><span>铺子买卖</span><small>买刀修刃 · 干粮汤药</small></span>',
+          icon('shop') + '<span class="action-label"><span>铺子买卖</span><small>买刀·修刃买药</small></span>',
           'action'
         ) +
         btn(
           'submenu:settle',
           icon('book') + '<span class="action-label"><span>闭关苦练</span><small>' +
-          (settleCheck.ok ? '十日潜修精进手艺' : '查看十日闭关条件') + '</small></span>',
+          (settleCheck.ok ? '十日潜修精进' : '查看闭关条件') + '</small></span>',
           'action'
         ) +
         '</section>'
@@ -1023,7 +1027,7 @@
 
         return [
           '青溪渡拜师求艺',
-          '<p>青溪渡四位熟人各自掌握真传手艺，不限门派可自由交学费请教（需预留 2 格空闲心神槽）：</p>' + cards,
+          '<p>青溪渡四位熟人各自掌握真传手艺，不限门派可自由交学费请教（需预留 2 格空闲心神槽）：</p><div class="school-grid">' + cards + '</div>',
         ];
       }
 
@@ -1249,6 +1253,7 @@
         return;
       }
       modalEl.classList.toggle('atlas', activePanel === 'map');
+      modalEl.classList.toggle('wide-modal', activePanel === 'prelude' || activePanel === 'schools' || activePanel === 'bag');
       const prevScroll = modalEl.querySelector('.content') ? modalEl.querySelector('.content').scrollTop : 0;
       const [title, bodyHtml] = renderModalContent();
       const closeBtn = activePanel === 'inscription'

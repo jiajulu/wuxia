@@ -193,6 +193,9 @@ test('Offline file:// UMD bundle loads cleanly in simulated browser window & leg
   for (const selector of ['#0b1020', 'assets/mist.png', 'assets/heroes.png', 'assets/village.png', '.frame', '.corner', '.opponent', '.task']) {
     assert.equal(css.includes(selector), true, `Missing dark-night gilded pixel selector "${selector}" in style.css`);
   }
+  assert.equal(/@media\s*\(\s*max-width\s*:\s*800px\s*\)/.test(css), false, 'style.css must NOT stack into column layout at max-width:800px');
+  assert.equal(css.includes('@media(max-width:599px)'), true, 'Mobile fallback must only trigger at max-width:599px');
+  assert.equal(css.includes('height:min(100dvh,910px)'), true, 'Desktop/sidebar #game must enforce single-screen 100dvh fit');
 
   // Verify static root IDs exist in index.html & dynamic modal IDs are accounted for
   const uiSrc = fs.readFileSync(path.join(ROOT, 'src/ui.js'), 'utf8');
