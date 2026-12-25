@@ -15,7 +15,8 @@ test('Review Fix 1: CommonJS & UI export symmetry for resolveFastTrackEncounter'
   assert.equal(typeof ENG.resolveFastTrackEncounter, 'function');
   assert.strictEqual(ENG.resolveFastTrackEncounter, M.resolveFastTrackEncounter);
 
-  const env = ENG.createNewGame({ seed: 0x3311aa, dilemmaId: 'herb_apprentice_debt' });
+  const env = ENG.createNewGame({ seed: 0x3311aa, dilemmaId: 'damp_herb_basket', face: 2 });
+  assert.equal(env.actor.face, 2);
   env.actor.skills.push({
     id: 'sk_qingnang_mai',
     name: '青囊脉案',
@@ -32,8 +33,7 @@ test('Review Fix 1: CommonJS & UI export symmetry for resolveFastTrackEncounter'
   assert.equal(res.ok, true);
   assert.equal(res.fastTracked, true);
   assert.equal(res._internal_silent_miss, false);
-  assert.ok(!/你/.test(res.prose));
-  assert.ok(!/[0-9]/.test(res.prose));
+  assert.equal(LP.checkNarrativeStyle(res.prose).valid, true);
 });
 
 test('Review Fix 2: UI escapeHtml & Prelude Actor Name validation guardrails', () => {
@@ -104,8 +104,8 @@ test('Review Fix 3: Full pendant non-overwrite on purchase + zero-time primary s
   assert.equal(env.actor.drawer.pendants.length, 2);
 });
 
-test('Review Fix 4: Prototype C OP-05 3-tier qualitative marginAdvice & 4-source reputation_sources', () => {
-  const env = ENG.createNewGame({ seed: 0x55aa11, dilemmaId: 'cracked_blade_warrant' });
+test('Review Fix 4: Plain-spoken Prototype C OP-05 marginAdvice, Prototype A intent_warning, & 4-source reputation_sources', () => {
+  const env = ENG.createNewGame({ seed: 0x55aa11, dilemmaId: 'friend_debt_note' });
   env.actor.unlocked_operators.push('OP-05');
   env.actor.skills.push({
     id: 'smith_temper_eye',
@@ -121,21 +121,29 @@ test('Review Fix 4: Prototype C OP-05 3-tier qualitative marginAdvice & 4-source
   // Tier 1: Plentiful margin (estLow - current_stress >= 36)
   const pSafe = LP.LensProjector({ domain: 'smith', s_max: 82, current_stress: 20, band_offset: 0 }, env);
   assert.equal(pSafe.fuzzy_band.narrowedByOp05, true);
-  assert.ok(pSafe.fuzzy_band.marginAdvice.includes('猛催重锤亦裕如无虞'));
+  assert.equal(pSafe.fuzzy_band.riskLabel, '安全');
+  assert.ok(pSafe.fuzzy_band.marginAdvice.includes('猛锤一次没问题'));
 
   // Tier 2: Caution margin (20 <= estLow - current_stress < 36)
   const pMid = LP.LensProjector({ domain: 'smith', s_max: 82, current_stress: 50, band_offset: 0 }, env);
-  assert.ok(pMid.fuzzy_band.marginAdvice.includes('温催尚可稳进，猛催恐致炸炉'));
+  assert.ok(pMid.fuzzy_band.marginAdvice.includes('温锤稳进，猛锤怕炸炉'));
 
   // Tier 3: Critical margin (estLow - current_stress < 20)
   const pCrit = LP.LensProjector({ domain: 'smith', s_max: 82, current_stress: 64, band_offset: 0 }, env);
-  assert.ok(pCrit.fuzzy_band.marginAdvice.includes('已抵极境边缘，宜速淬水泄压或见好收手'));
+  assert.ok(pCrit.fuzzy_band.marginAdvice.includes('快炸炉了，赶紧浸水降温或见好就收'));
 
-  // Style check: zero "你" and zero Arabic digits across all 3 marginAdvice strings
+  // Style check: zero "你" and zero banned obscure words across all 3 marginAdvice strings
   for (const adv of [pSafe.fuzzy_band.marginAdvice, pMid.fuzzy_band.marginAdvice, pCrit.fuzzy_band.marginAdvice]) {
-    assert.ok(!/你/.test(adv), 'marginAdvice must not contain second-person');
-    assert.ok(!/[0-9]/.test(adv), 'marginAdvice must not contain Arabic digits');
+    assert.equal(LP.checkNarrativeStyle(adv).valid, true);
   }
+
+  // Prototype A plain counter intent_warning check
+  const startA = M.startEncounter(env, 'A01');
+  assert.equal(startA.ok, true);
+  assert.ok(typeof env.active_encounter.intent_warning === 'string' && env.active_encounter.intent_warning.length > 5);
+  assert.equal(LP.checkNarrativeStyle(env.active_encounter.intent_warning).valid, true);
+  env.in_encounter_lock = false;
+  env.active_encounter = null;
 
   // Verify 4-source reputation_sources schema & population
   const rep = env.ledger.reputation_sources;
@@ -153,13 +161,12 @@ test('Review Fix 4: Prototype C OP-05 3-tier qualitative marginAdvice & 4-source
   S.recordReputationEntry(env.ledger, '瓦舍说书', '青溪秋夜有人独立寒江渡船头');
   assert.ok(rep['瓦舍说书'].length >= 1);
 
-  // Verify serialization preserves reputation_sources & zero digits / zero "你"
+  // Verify serialization preserves reputation_sources & passes plain style check
   const roundtrip = S.deserializeSaveEnvelope(S.serializeSaveEnvelope(env));
   assert.deepEqual(roundtrip.ledger.reputation_sources, rep);
   for (const k of Object.keys(rep)) {
     for (const entry of rep[k]) {
-      assert.ok(!/你/.test(entry));
-      assert.ok(!/[0-9]/.test(entry));
+      assert.equal(LP.checkNarrativeStyle(entry).valid, true);
     }
   }
 });

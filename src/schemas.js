@@ -27,7 +27,8 @@
     const maxHp = o.max_hp != null ? o.max_hp : (70 + jingu * 6);
 
     return {
-      name: o.name || '无名白身',
+      name: o.name || '沈孤舟',
+      face: clamp(Math.floor(o.face != null ? o.face : 0), 0, 3),
       age: o.age || 18,
       jingu,
       lingjue,
@@ -37,6 +38,7 @@
       stamina: clamp(o.stamina != null ? o.stamina : 6, 0, 10),
       internal_trauma: clamp(o.internal_trauma != null ? o.internal_trauma : 0, 0, 100),
       wen: Math.max(0, Math.floor(o.wen != null ? o.wen : 42)),
+      unread_insights: Math.max(0, Math.floor(o.unread_insights || 0)),
 
       // Acute injuries & locks
       sprain_active: o.sprain_active != null ? Boolean(o.sprain_active) : true,
@@ -237,16 +239,16 @@
       list[replaceIdx] = deepClone(item);
       return { ok: true, replaced: removed };
     }
-    return { ok: false, full: true, reason: '随身槽位已满，请先展匣弃置或腾空旧物' };
+    return { ok: false, full: true, reason: '随身格子已满，请先在【行囊】里丢弃或腾出空位' };
   }
 
   function removeDrawerItem(actor, bucket, slotIdx) {
     if (!actor || !actor.drawer || !Array.isArray(actor.drawer[bucket])) {
-      return { ok: false, reason: '未知分仓' };
+      return { ok: false, reason: '未知行囊分栏' };
     }
     const list = actor.drawer[bucket];
     if (typeof slotIdx !== 'number' || slotIdx < 0 || slotIdx >= list.length) {
-      return { ok: false, reason: '该槽位并无物件可弃' };
+      return { ok: false, reason: '这个格子里没有物品可丢弃' };
     }
     const removed = list.splice(slotIdx, 1)[0];
     return { ok: true, removed };
@@ -258,12 +260,12 @@
       return {
         ok: false,
         lockedInEncounter: true,
-        reason: '对局交锋之中不可凭空换佩，局内换刃须耗整拍并露破绽',
+        reason: '交手途中不能在行囊免费换刀，战斗里换刀需消耗 1 回合并露 1 层破绽',
       };
     }
     const list = actor && actor.drawer && Array.isArray(actor.drawer.pendants) ? actor.drawer.pendants : null;
     if (!list || typeof slotIdx !== 'number' || slotIdx < 0 || slotIdx >= list.length) {
-      return { ok: false, reason: '所选腰挂槽并无器物' };
+      return { ok: false, reason: '所选腰佩格没有武器' };
     }
     if (slotIdx === 0) {
       return { ok: true, primary: list[0] };
@@ -526,10 +528,10 @@
   }
 
   function getHeatBucket(heat) {
-    if (heat >= C.HEAT_TIER_THRESHOLDS[3]) return { tier: 3, code: 'imperial_redline', label: '铁骑合围' };
-    if (heat >= C.HEAT_TIER_THRESHOLDS[2]) return { tier: 2, code: 'prefecture_arrest', label: '海捕封津' };
-    if (heat >= C.HEAT_TIER_THRESHOLDS[1]) return { tier: 1, code: 'county_warrant', label: '本县追缉' };
-    return { tier: 0, code: 'market_ripple', label: '坊市微澜' };
+    if (heat >= C.HEAT_TIER_THRESHOLDS[3]) return { tier: 3, code: 'imperial_redline', label: '重兵围捕' };
+    if (heat >= C.HEAT_TIER_THRESHOLDS[2]) return { tier: 2, code: 'prefecture_arrest', label: '州府通缉' };
+    if (heat >= C.HEAT_TIER_THRESHOLDS[1]) return { tier: 1, code: 'county_warrant', label: '本县追查' };
+    return { tier: 0, code: 'market_ripple', label: '风平浪静' };
   }
 
   function hasValidLicenseImmunity(ledger, regionId, personaId, currentHeat) {
@@ -628,19 +630,18 @@
 
   function canEnterSettleGear(clock, actor, ledger) {
     if (clock.ferry_lock_hours_left > 0 && clock.decade_index === 1 && actor.sprain_active) {
-      return { ok: false, reason: '右踝红肿未消，兼逢渡口戒严，难以静坐闭关' };
+      return { ok: false, reason: '渡口还在封航，右脚踝也没消肿，暂时没法安心闭关十日' };
     }
     if (actor.sprain_active) {
-      return { ok: false, reason: '右踝急性肿痛未平，须先敷药或熬过三日消肿方可入定' };
+      return { ok: false, reason: '右脚踝扭伤还没好，先花 25 文买跌打敷药或歇满 3 天再闭关' };
     }
     if (actor.acute_poison) {
-      return { ok: false, reason: '体内急毒未清，强行闭关恐生大祸' };
+      return { ok: false, reason: '体内余毒未清，强行闭关会加重伤势' };
     }
     const heat = getOfficialHeat(ledger, clock.current_region, ledger.active_persona_id);
     if (heat >= 30) {
-      return { ok: false, reason: '本县拘票高悬，差役四处索拿，此地已难安生闭关' };
+      return { ok: false, reason: '县衙捕快正在到处追查（风声 ≥ 30），得先连夜逃去外地才能安心闭关' };
     }
-    // Note: Latent unactivated items in DelayedTriggerQueue NEVER lock settle gear!
     return { ok: true };
   }
 

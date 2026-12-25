@@ -1,127 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>江湖行 · 青溪渡（立魂篇）</title>
-  <link rel="stylesheet" href="style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101725">
+<title>江湖行 · 青溪渡</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="app-shell">
-    <header class="top-bar">
-      <div class="brand-group">
-        <span class="brand-title">江湖行</span>
-        <span class="brand-sub">青溪渡 · 封渡三日与安身立命</span>
-      </div>
-      <div class="top-controls">
-        <button type="button" id="btn-fast-track" class="ink-pill-btn hidden">快意行活：闭</button>
-        <button type="button" id="btn-open-mind" class="ink-pill-btn">心神术理</button>
-        <button type="button" id="btn-open-save" class="ink-pill-btn">卷宗设置</button>
-        <button type="button" id="btn-new-life" class="ink-pill-btn">重开新局</button>
-      </div>
-    </header>
-
-    <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
-
-    <main class="main-stage">
-      <section id="narrative-scroll" class="narrative-scroll" aria-label="江湖叙事卷轴"></section>
-      <section id="encounter-banner" class="encounter-banner hidden" aria-label="局中态势"></section>
-
-      <section class="action-deck" aria-label="落子抉择">
-        <nav id="gear-tabs" class="gear-tabs" aria-label="三挡时间齿轮">
-          <button type="button" class="gear-tab active" data-gear="dwell">驻足层（半刻察微）</button>
-          <button type="button" class="gear-tab" data-gear="maneuver">周旋层（时辰谋生）</button>
-          <button type="button" class="gear-tab" data-gear="settle">沉淀层（单步一旬）</button>
-        </nav>
-        <div id="action-list" class="action-list"></div>
-      </section>
-    </main>
-
-    <footer id="status-strip-bar" class="status-strip-bar" title="点击展开随身行囊与耳目心记匣">
-      <span id="status-strip-text" class="status-strip-text">孟秋·申时·秋雨 ｜ 窄栈码头 ｜ 钱四十二文 ｜ 气血微损·精力尚匀·右踝肿痛 ｜ 坊市微澜</span>
-      <span class="status-strip-cue">［展匣 · 键壹至玖］</span>
-    </footer>
-
-    <!-- Zero-Time Slide-Up Drawer (2+5+4 Bag, Mind/Skill/Operator, Save) -->
-    <div id="drawer-backdrop" class="drawer-backdrop hidden">
-      <div class="drawer-sheet" role="dialog" aria-label="随身行囊与术理抽屉">
-        <div class="drawer-header">
-          <div class="drawer-tabs">
-            <button type="button" class="drawer-tab-btn active" data-dtab="bag">行囊心记</button>
-            <button type="button" class="drawer-tab-btn" data-dtab="mind">心神术理</button>
-            <button type="button" class="drawer-tab-btn" data-dtab="save">卷宗备份</button>
-          </div>
-          <button type="button" id="btn-close-drawer" class="ink-pill-btn">收匣</button>
-        </div>
-        <div id="drawer-body" class="drawer-body"></div>
-      </div>
-    </div>
-
-    <!-- Prelude Creation Modal -->
-    <div id="prelude-modal" class="modal-backdrop hidden">
-      <div class="modal-card" role="dialog" aria-label="前尘微痕与入局">
-        <h2>青溪秋雨 · 立魂入局</h2>
-        <p class="modal-desc">白身入世寸术未立，唯凭旧乡两段苦营生磨出筋骨、灵觉与定力底子，踏入封渡三日的青溪渡口。</p>
-        <form id="prelude-form">
-          <div class="field-group">
-            <label for="prelude-name">江湖姓名</label>
-            <input id="prelude-name" class="ink-input" type="text" value="沈孤舟" maxlength="8" required />
-          </div>
-          <div class="field-group">
-            <label for="prelude-trace-one">前尘微痕 · 旧乡营生</label>
-            <select id="prelude-trace-one" class="ink-select"></select>
-          </div>
-          <div class="field-group">
-            <label for="prelude-trace-two">前尘微痕 · 离乡夜变</label>
-            <select id="prelude-trace-two" class="ink-select"></select>
-          </div>
-          <div class="field-group">
-            <label for="prelude-dilemma">开篇切身困局</label>
-            <select id="prelude-dilemma" class="ink-select"></select>
-          </div>
-          <div class="field-group">
-            <label style="display:flex;align-items:center;gap:8px;font-weight:400;cursor:pointer;">
-              <input id="prelude-casual" type="checkbox" />
-              <span>开启「说书演义休闲备份模式」（允许对局中途读档回退）</span>
-            </label>
-          </div>
-          <div class="modal-actions">
-            <button type="submit" class="ink-pill-btn active-cinnabar">推篷登岸</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- Minimalist Skill / Weapon Naming Inscription Modal -->
-    <div id="inscription-modal" class="modal-backdrop hidden">
-      <div class="modal-card" role="dialog" aria-label="赐名铭刻">
-        <h2 id="ins-title">草莽自悟 · 赐名立意</h2>
-        <p class="modal-desc">名号须为二至八个汉字，立意箴言不超过二十字（纯展示铭牌，不改底层攻防数值）。</p>
-        <div class="field-group">
-          <label for="ins-name-input">名号题字</label>
-          <input id="ins-name-input" class="ink-input" type="text" maxlength="8" />
-        </div>
-        <div class="field-group">
-          <label for="ins-motto-input">立意箴言</label>
-          <input id="ins-motto-input" class="ink-input" type="text" maxlength="20" />
-        </div>
-        <div class="modal-actions">
-          <button type="button" id="btn-ins-random" class="ink-pill-btn">随机古雅名号</button>
-          <button type="button" id="btn-ins-confirm" class="ink-pill-btn active-cinnabar">落款铭刻</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Dual-mode UMD scripts loaded via defer (100% file:// offline compatible, zero CORS module block) -->
-  <script defer src="src/constants.js"></script>
-  <script defer src="src/prng.js"></script>
-  <script defer src="src/schemas.js"></script>
-  <script defer src="src/text_bank.js"></script>
-  <script defer src="src/lens_projector.js"></script>
-  <script defer src="src/encounters_data.js"></script>
-  <script defer src="src/mechanics.js"></script>
-  <script defer src="src/engine.js"></script>
-  <script defer src="src/ui.js"></script>
+<div id="game"></div>
+<dialog id="popup"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>请开启浏览器 JavaScript 以游玩《江湖行 · 青溪渡》。</noscript>
+<script defer src="src/constants.js"></script>
+<script defer src="src/prng.js"></script>
+<script defer src="src/schemas.js"></script>
+<script defer src="src/text_bank.js"></script>
+<script defer src="src/lens_projector.js"></script>
+<script defer src="src/encounters_data.js"></script>
+<script defer src="src/mechanics.js"></script>
+<script defer src="src/engine.js"></script>
+<script defer src="src/icons.js"></script>
+<script defer src="src/ui.js"></script>
 </body>
 </html>

@@ -62,6 +62,7 @@
     const maxHp = 70 + S.clamp(jingu, 1, 10) * 6;
     const actor = S.createActorSheet({
       name: o.actorName || '沈孤舟',
+      face: o.face != null ? o.face : 0,
       jingu,
       lingjue,
       dingli,
@@ -103,7 +104,7 @@
   }
 
   /**
-   * ================= GEAR 1: DWELL LAYER (驻足层 · 半刻) =================
+   * ================= GEAR 1: LOCAL EXPLORE & INSPECT =================
    */
   function moveOrStrollNode(envelope, targetNode) {
     if (envelope.game_over) return { ok: false, reason: '此生已结卷' };
@@ -116,10 +117,10 @@
 
     let extraTail = loc.atmosphere;
     if (dwellRes.sprainHealed) {
-      extraTail += '连日奔波熬过三日夜，我活动了一下右脚踝，红肿酸痛竟已自然消退大半！';
+      extraTail += '熬过整整三天三夜，我活动了一下右脚踝，红肿酸痛总算自然消退了！';
     }
     if (dwellRes.ferryUnlocked) {
-      extraTail += '江边忽见皂隶收卷封渡麻绳，三日戒严期满，南北水路终于重开！';
+      extraTail += '江边忽见差役收起封渡麻绳，三天封航期满，南北渡船终于恢复通行！';
     }
 
     const prose = LP.assembleSandwichScene(envelope, {
@@ -192,7 +193,7 @@
   }
 
   /**
-   * ================= GEAR 2: MANEUVER LAYER (周旋层 · 时辰至数日) =================
+   * ================= GEAR 2: WORK, REST & SHOPPING =================
    */
 
   /**
@@ -341,10 +342,10 @@
         immunity_cap: C.LICENSE_IMMUNITY_CAP, // 29
         revoked: false,
       });
-      S.recordReputationEntry(envelope.ledger, '官府邸报', '青溪县户房核发朱印牙帖，准予执凭居间行用');
-      S.recordReputationEntry(envelope.ledger, '牙行内参', '新晋牙人执帖登册，坊市小节盘诘可免');
+      S.recordReputationEntry(envelope.ledger, '官府邸报', '青溪县衙核发红印牙帖，准许持证在渡口做买卖中介');
+      S.recordReputationEntry(envelope.ledger, '牙行内参', '新办官发牙帖登记在册，街面寻常盘问可免');
       S.advanceTicks(envelope.clock, actor, 2);
-      const prose = '我备足纹银求得一张盖着县衙红印的【官发牙帖】，自此寻常市井微澜与胥吏盘剥皆可凭帖免灾！';
+      const prose = '我凑足 380 文在县衙办下一张红印【官发牙帖】，以后街面小风波与差役敲诈都能凭牙帖免掉！';
       envelope.story_log.push(prose);
       return { ok: true, prose };
     }
@@ -431,17 +432,17 @@
     const heat = S.getOfficialHeat(envelope.ledger, region, persona);
 
     if (heat === 0) {
-      return { ok: true, exempted: true, costWen: 0, prose: '巡街皂隶扫了我一眼，见无异状便擦肩走过。' };
+      return { ok: true, exempted: true, costWen: 0, prose: '巡街差役扫了我一眼，见没啥可疑就擦肩走过去了。' };
     }
     if (heat <= C.LICENSE_IMMUNITY_CAP) {
       if (S.hasValidLicenseImmunity(envelope.ledger, region, persona, heat)) {
-        const prose = '巡街胥吏刚想拿腔拿调盘剥茶钱，我从容亮出怀中【青溪官发牙帖】，那厮讪笑拱手分文未取退开！';
+        const prose = '巡街差役刚想拿腔拿调勒索茶水钱，我亮出怀里的【青溪官发牙帖】，那人立马赔笑拱手，一文钱没收就退开了！';
         envelope.story_log.push(prose);
         return { ok: true, exempted: true, costWen: 0, prose };
       }
       const squeeze = Math.min(envelope.actor.wen, 25);
       envelope.actor.wen -= squeeze;
-      const prose = '坊间有些风言风语落入差役耳中，我无官帖护身，只得赔笑塞去一笔茶水孝敬方才过关。';
+      const prose = '街面上有点风言风语传到差役耳朵里，我没办牙帖护身，只好赔笑塞了 ' + squeeze + ' 文茶水钱才算过关。';
       envelope.story_log.push(prose);
       return { ok: true, exempted: false, costWen: squeeze, prose };
     }
@@ -504,13 +505,13 @@
     const discount = (npc && npc.debt >= 20) ? 0.6 : 1.0;
     const costWen = Math.round(tpl.tuitionWen * discount);
     if (actor.wen < costWen) {
-      return { ok: false, reason: '束脩银钱不足，尚难拜学《' + tpl.name + '》' };
+      return { ok: false, reason: '拜师学费不足（需 ' + costWen + ' 文），暂时学不了《' + tpl.name + '》' };
     }
 
     const usedSlots = S.getMindSlotsUsed(actor);
     const cap = S.getMindSlotCapacity(actor);
     if (usedSlots + C.MIND_SLOT_COST.tier1Orthodox > cap) {
-      return { ok: false, reason: '心神槽位不足两格，需先【荒疏忘却】旧杂学腾出心力' };
+      return { ok: false, reason: '心神槽位不足 2 格，请先在【技艺】页遗忘旧杂学腾出槽位' };
     }
 
     actor.wen -= costWen;
@@ -533,14 +534,14 @@
     S.advanceTicks(envelope.clock, actor, 3);
 
     const teacherName = npc ? npc.name : '老师傅';
-    S.recordReputationEntry(envelope.ledger, '门派恩仇录', '奉束脩拜于' + teacherName + '门下，习得正统《' + tpl.name + '》');
-    const prose = '我奉上束脩诚心求教，得' + teacherName + '亲授正统法门《' + tpl.name + '》，往日粗浅体悟融会贯通，眼界陡然开阔！';
+    S.recordReputationEntry(envelope.ledger, '门派恩仇录', '奉上学费拜在' + teacherName + '门下，学得正统《' + tpl.name + '》');
+    const prose = '我奉上 ' + costWen + ' 文拜师学费诚心请教，得' + teacherName + '亲手传授正统技艺《' + tpl.name + '》，实力大涨！';
     envelope.story_log.push(prose);
     return { ok: true, skill: skillEntry, costWen, prose };
   }
 
   /**
-   * ================= GEAR 3: SETTLE LAYER (沉淀层 · 单步一旬) =================
+   * ================= GEAR 3: TEN-DAY SECLUSION TRAINING =================
    */
   function setUpkeepTier(envelope, tier) {
     if (tier !== 1 && tier !== 2) return { ok: false, reason: '生计档位唯有糊口与安身二档' };
@@ -659,8 +660,8 @@
       }
     } else {
       decadeProse = tier === 2
-        ? '一旬光阴流转，我在自家铺面带徒坐堂潜心揣摩技艺，除去五千文安身开销尚有颇丰盈余，只是随身兵刃锋口仍需自行抽空淬磨。'
-        : '一旬寒暑悄然而逝，我一面做些零散行活维持千文糊口嚼谷，一面于灯下静心打磨技艺。';
+        ? '十天闭关转眼过去，我在自家铺面带徒弟坐堂钻研手艺，扣掉 5000 文铺面开销还净赚不少（注：随身兵器磨损需自己抽空去铁匠铺修磨）。'
+        : '十天苦练转眼过去，我一边接零活应付 1000 文伙食开销，一边静下心打磨技艺，颇有长进。';
     }
 
     // Advance 1 Decade (120 ticks)
@@ -709,13 +710,13 @@
             reckoningNotes.push('【暗账翻船】多旬前两头哭穷套利的【' + trig.hidden_flaw_tag + '】终于在黑白两道对账时彻底穿帮！苦主联手报官悬红索命，此地再难安居！');
           } else if (trig.category === 'HeirloomFlaw') {
             actor.internal_trauma = S.clamp(actor.internal_trauma + 18, 0, 100);
-            reckoningNotes.push('【断刃寻仇】昔年暗留冷隔瑕疵的兵刃在生死搏杀中当场崩断，死里逃生的买主提着半截断铁夜闯铺面讨还血债，闭关被迫煞停！');
+            reckoningNotes.push('【断刀寻仇】当年做手脚留了暗裂隐患的兵器在拼命中当场折断，死里逃生的买主提着半截断刀夜闯铺面讨债，闭关被迫中断！');
           } else {
             // lethal_vendetta -> Launches high-stakes Prototype A06 vengeance ambush or heavy trauma + warrant!
             actor.hp = Math.max(25, actor.hp - 22);
             actor.internal_trauma = S.clamp(actor.internal_trauma + 20, 0, 100);
-            S.recordReputationEntry(envelope.ledger, '门派恩仇录', '昔年宿怨苦主缟素登门讨还血债，惊动四邻');
-            reckoningNotes.push('【血债登门】昔日走眼漏诊埋下的【' + trig.hidden_flaw_tag + '】酿成惨死大祸，苦主同门一身缟素提刀破门寻仇，闭关轰然中断！');
+            S.recordReputationEntry(envelope.ledger, '门派恩仇录', '早年结怨的苦主穿孝服提刀上门讨债，惊动四邻');
+            reckoningNotes.push('【血债登门】早年走眼漏诊埋下的【' + trig.hidden_flaw_tag + '】酿成惨死大祸，苦主同门穿孝服提刀破门寻仇，闭关轰然中断！');
           }
         }
       }
@@ -724,7 +725,7 @@
       envelope.clock.trivial_interrupt_cooldown = C.TRIVIAL_COOLDOWN_DECADES;
       const smallLoss = Math.min(actor.wen, 30);
       actor.wen -= smallLoss;
-      reckoningNotes.push('旬末连降暴雨淋漏屋檐，我分神修补苇席花费少许铜钱，此后两旬内寻常坊市琐事皆难扰心。');
+      reckoningNotes.push('月末连下大雨漏了屋顶，我花 ' + smallLoss + ' 文修好屋顶，接下来两旬不会再被杂事打扰。');
     }
 
     envelope.prng_cursor = rng.getCursor();

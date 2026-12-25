@@ -29,16 +29,17 @@
   }
 
   /**
-   * Style Guard: Narrative prose & HUD must NEVER contain second-person "你" or Arabic numerals [0-9]!
+   * Style Guard: First-person "我", ZERO second-person "你", and ZERO banned obscure words!
+   * Clear Arabic numerals are allowed and encouraged for readability.
    */
   function checkNarrativeStyle(text) {
     const str = String(text || '');
     const hasSecondPerson = /你/.test(str);
-    const hasArabicDigits = /[0-9]/.test(str);
+    const bannedWords = (C.BANNED_OBSCURE_WORDS || []).filter((w) => str.includes(w));
     return {
-      valid: !hasSecondPerson && !hasArabicDigits,
+      valid: !hasSecondPerson && bannedWords.length === 0,
       hasSecondPerson,
-      hasArabicDigits,
+      bannedWords,
     };
   }
 
@@ -149,19 +150,27 @@
       const estHigh = estLow + halfBand * 2;
       const ratio = hiddenState.current_stress / hiddenState.s_max;
 
-      let stressSign = '火候尚稳，器胎受劲匀称';
-      if (ratio >= 0.92) {
+      let stressSign = '火候还稳，受力均匀';
+      let riskLevel = 'safe';
+      let riskLabel = '安全';
+      if (ratio >= 0.90) {
+        riskLevel = 'critical';
+        riskLabel = '快翻车了！';
         stressSign = domain === 'ferry'
-          ? '舵栓吱嘎欲裂，底舱樟木板剧烈震颤，已在倾覆边缘！'
-          : '铁胎白炽刺目、蜂鸣发颤，再添一锤恐立时崩裂！';
-      } else if (ratio >= 0.78) {
+          ? '船舵嘎吱作响、底板剧烈发抖，再硬闯就要翻船了！'
+          : '铁坯烧得刺眼发白、嗡嗡直颤，再猛砸一锤就要炸裂！';
+      } else if (ratio >= 0.72) {
+        riskLevel = 'high';
+        riskLabel = '偏高';
         stressSign = domain === 'ferry'
-          ? '灰缝汩汩渗水，横流拍得船舷脆响连连'
-          : '刃脊浮现细密火纹，风箱热浪已逼近临界';
-      } else if (ratio >= 0.55) {
+          ? '船板开始渗水，急流拍得船帮砰砰乱响。'
+          : '刀背浮起细密红纹，炉温已经逼近极限。';
+      } else if (ratio >= 0.50) {
+        riskLevel = 'warm';
+        riskLabel = '适中';
         stressSign = domain === 'ferry'
-          ? '吃水渐沉，暗流拽着木橹微微发紧'
-          : '铁坯由暗红转亮赤，锤下回弹渐生韧劲';
+          ? '船身吃水变深，水流拽得木桨有些发沉。'
+          : '铁块烧得通红，锤子砸下去正好出劲。';
       }
 
       let marginAdvice = null;
@@ -169,16 +178,16 @@
         const safeHeadroom = estLow - hiddenState.current_stress;
         if (safeHeadroom >= 36) {
           marginAdvice = domain === 'ferry'
-            ? '听微知著：船骨余力尚宽，猛催抢渡亦裕如无虞'
-            : '听微知著：炉温余量尚宽，猛催重锤亦裕如无虞';
+            ? '听微知著：船身还很稳妥，猛撑一次没问题'
+            : '听微知著：炉火还很稳妥，猛锤一次没问题';
         } else if (safeHeadroom >= 20) {
           marginAdvice = domain === 'ferry'
-            ? '听微知著：暗流渐紧，温催尚可稳进，猛催恐致崩裂'
-            : '听微知著：火候渐紧，温催尚可稳进，猛催恐致炸炉';
+            ? '听微知著：水势偏紧，稳撑可进，猛闯怕翻船'
+            : '听微知著：火候偏紧，温锤稳进，猛锤怕炸炉';
         } else {
           marginAdvice = domain === 'ferry'
-            ? '听微知著：已抵极境边缘，宜速折篙泄压或见好收手'
-            : '听微知著：已抵极境边缘，宜速淬水泄压或见好收手';
+            ? '听微知著：快翻船了，赶紧收篙卸力或见好就收！'
+            : '听微知著：快炸炉了，赶紧浸水降温或见好就收！';
         }
       }
 
@@ -187,6 +196,8 @@
         estLow,
         estHigh,
         narrowedByOp05: hasOp05,
+        riskLevel,
+        riskLabel,
         stressSign,
         marginAdvice,
       };
@@ -262,55 +273,35 @@
   }
 
   /**
-   * Build Bottom Zero-Spoiler Classical Single-Line Status Strip (ZERO Arabic numerals!)
-   * Example: 孟秋·申时·秋雨 ｜ 窄栈码头 ｜ 钱四十二文 ｜ 气血微损·精力尚匀·右踝肿痛 ｜ 坊市微澜
+   * Build Clear Status Summary Strip (Plain Wuxia + Readable Numbers)
    */
   function buildStatusStrip(actor, clock, ledger) {
     const bd = S.getClockBreakdown(clock);
-    const loc = TB.LOCATIONS[clock.current_node] || { shortName: '青溪荒岸' };
-    const moneyText = '钱' + C.formatClassicalSilver(actor.wen);
-
-    // Body & Stamina qualitative descriptions (zero digits)
-    const hpRatio = actor.hp / Math.max(1, actor.max_hp);
-    let hpWord = '气血充盈';
-    if (hpRatio <= 0.25) hpWord = '气血垂危';
-    else if (hpRatio <= 0.55) hpWord = '气血亏虚';
-    else if (hpRatio < 0.9) hpWord = '气血微损';
-
-    let stamWord = '神完气足';
-    if (actor.stamina <= 1) stamWord = '困顿欲倒';
-    else if (actor.stamina <= 3) stamWord = '神思疲敝';
-    else if (actor.stamina <= 7) stamWord = '精力尚匀';
-
-    const bodyTags = [hpWord, stamWord];
-    if (actor.sprain_active) bodyTags.push('右踝肿痛');
-    if (actor.internal_trauma >= 60) bodyTags.push('脏腑重瘀');
-    else if (actor.internal_trauma >= 25) bodyTags.push('内息微滞');
-
+    const loc = TB.LOCATIONS[clock.current_node] || { shortName: '青溪渡' };
     const heat = S.getOfficialHeat(ledger, clock.current_region, ledger.active_persona_id);
     const heatBucket = S.getHeatBucket(heat);
-
-    const ferryHint = clock.ferry_lock_hours_left > 0 ? '·封渡戒严' : '·江津已通';
-    const fastHint = actor.fast_track_enabled ? ' ｜ 快意行活' : '';
+    const ferryDays = Math.ceil((clock.ferry_lock_hours_left || 0) / 12);
+    const ferryHint = clock.ferry_lock_hours_left > 0 ? (' · 封渡剩 ' + ferryDays + ' 日') : ' · 渡船已通';
+    const injuryText = actor.sprain_active ? '右踝扭伤' : (actor.internal_trauma >= 30 ? '身带内伤' : '身体康健');
 
     return [
-      bd.seasonName + '·' + bd.shichenName + '·' + (clock.weather || '阴云'),
+      '第 ' + bd.dayNumber + ' 日 · ' + bd.shichenName + ' · ' + (clock.weather || '阴天'),
       loc.shortName + ferryHint,
-      moneyText,
-      bodyTags.join('·'),
+      '铜钱 ' + actor.wen + ' 文',
+      '气血 ' + actor.hp + '/' + actor.max_hp + ' · 精力 ' + actor.stamina + '/10 · ' + injuryText,
       heatBucket.label,
-    ].join(' ｜ ') + fastHint;
+    ].join(' ｜ ');
   }
 
   /**
-   * Fuzzy TTL word for 4-slot Intel Mind-Box (Zero exact countdown digits!)
+   * Clear TTL label for 4-slot Intel Bag
    */
   function getIntelFuzzyTtlLabel(entry, currentTick) {
-    if (!entry || entry.expire_tick == null) return '连旬把柄';
-    const left = entry.expire_tick - currentTick;
-    if (left <= 4) return '将散之言';
-    if (left <= 24) return '尚鲜活';
-    return '连旬把柄';
+    if (!entry || entry.expire_tick == null) return '长期有效';
+    const left = Math.max(0, entry.expire_tick - currentTick);
+    if (left <= 4) return '快过期（剩 ' + left + ' 时辰）';
+    if (left <= 24) return '消息新鲜（剩 ' + left + ' 时辰）';
+    return '长期把柄（剩 ' + Math.ceil(left / 12) + ' 天）';
   }
 
   return {

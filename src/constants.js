@@ -179,35 +179,42 @@
   ]);
 
   const DOMAIN_NAMES = Object.freeze({
-    martial: '武道',
-    medicine: '岐黄',
-    smith: '炉冶',
-    ferry: '行舟',
-    intel: '耳目',
+    martial: '武艺交手',
+    medicine: '看病救人',
+    smith: '铁匠打铁',
+    ferry: '渡口行船',
+    intel: '茶馆周旋',
   });
   const DOMAINS = Object.freeze(['martial', 'medicine', 'smith', 'ferry', 'intel']);
 
+  const BANNED_OBSCURE_WORDS = Object.freeze([
+    '舟楫', '皂隶', '酽茶', '裕如无虞', '篾片', '冷隔', '罅隙', '诘问',
+    '促狭', '泥淖', '皲裂', '粗粝', '佝偻', '跋扈', '展匣', '坊市微澜',
+    '半刻察微', '单步一旬', '弄潮舟楫', '杏林岐黄',
+    '驻足层', '周旋层', '沉淀层', '键壹至玖',
+  ]);
+
   const PRICE_TABLE = Object.freeze({
-    slum_sleep: { id: 'slum_sleep', name: '破庙蜷宿·扛包抵食', wen: 0, priceWen: 0, hours: 3, category: 'survival', desc: '分文不花熬过三时辰，力气略回，偶染微寒' },
-    ginger_soup: { id: 'ginger_soup', name: '热辣姜汤', wen: 7, priceWen: 7, hours: 0, category: 'food', desc: '驱散少许秋雨湿寒，振作心神' },
-    hot_noodles: { id: 'hot_noodles', name: '阳春热面', wen: 8, priceWen: 8, hours: 0, category: 'food', desc: '渡口茶棚热汤面，果腹回力' },
-    plain_noodles: { id: 'plain_noodles', name: '阳春热面', wen: 8, priceWen: 8, hours: 0, category: 'food', desc: '渡口茶棚热汤面，果腹回力' },
-    coarse_cake: { id: 'coarse_cake', name: '糙米干粮饼', wen: 15, priceWen: 15, hours: 0, category: 'pack_food', slotType: 'pack', desc: '耐饥糙米饼，可纳行囊备荒' },
-    teahouse_probe: { id: 'teahouse_probe', name: '茶寮打探风闻', wen: 20, priceWen: 20, hours: 0, category: 'intel', desc: '敬碗酽茶套取渡口鲜活口风' },
-    calm_ferry: { id: 'calm_ferry', name: '平水官渡船资', wen: 25, priceWen: 25, hours: 2, category: 'travel', desc: '封渡解禁后寻常过江官船船资' },
-    bruise_plaster: { id: 'bruise_plaster', name: '跌打散瘀敷药', wen: 25, priceWen: 25, hours: 1, category: 'medicine', slotType: 'pack', desc: '外敷消退右踝红肿刺痛' },
-    inn_bunk: { id: 'inn_bunk', name: '客栈大通铺', wen: 30, priceWen: 30, hours: 3, category: 'lodging', desc: '遮风避雨睡足三时辰，精力充盈' },
-    coarse_grind: { id: 'coarse_grind', name: '河滩粗磨刃口', wen: 35, priceWen: 35, hours: 1, category: 'smith', desc: '借磨刀石应急敛去少许毛刺卷口' },
-    wound_salve: { id: 'wound_salve', name: '寻常金疮草药', wen: 60, priceWen: 60, hours: 3, category: 'medicine', slotType: 'pack', desc: '敷敛刀剑外伤皮肉浅创' },
-    coarse_chopper: { id: 'coarse_chopper', name: '粗铁柴刀', wen: 90, priceWen: 90, hours: 0, category: 'weapon', slotType: 'pendant', maxLoad: 18, desc: '草根防身粗铁刃，遇重劈易震裂' },
-    inn_quiet_room: { id: 'inn_quiet_room', name: '客栈独院上房', wen: 120, priceWen: 120, hours: 4, category: 'lodging', desc: '清净独院安眠，隔绝宵小窥探' },
-    inn_suite: { id: 'inn_suite', name: '客栈独院上房', wen: 120, priceWen: 120, hours: 4, category: 'lodging', desc: '清净独院安眠，隔绝宵小窥探' },
-    cleanse_decoction: { id: 'cleanse_decoction', name: '祛瘀清肺汤', wen: 150, priceWen: 150, hours: 1, category: 'medicine', slotType: 'pack', desc: '温养经络，缓缓化去体内暗伤淤积' },
-    fine_decoction: { id: 'fine_decoction', name: '祛瘀清肺汤', wen: 150, priceWen: 150, hours: 1, category: 'medicine', slotType: 'pack', desc: '温养经络，缓缓化去体内暗伤淤积' },
-    blade_reforge: { id: 'blade_reforge', name: '炉坊精修补刃', wen: 250, priceWen: 250, hours: 4, category: 'smith', desc: '入炉重淬校直，唯匠道可复锋芒' },
-    standard_saber: { id: 'standard_saber', name: '凡铁制式腰刀', wen: 800, priceWen: 800, hours: 0, category: 'weapon', slotType: 'pendant', maxLoad: 35, desc: '百锻凡铁腰刀，刃脊厚实趁手' },
-    broker_license: { id: 'broker_license', name: '官发青溪牙帖', wen: 1000, priceWen: 1000, hours: 2, category: 'license', desc: '县衙朱印行用凭帖，免除坊市微澜盘剥' },
-    smuggle_cabin: { id: 'smuggle_cabin', name: '封江暗舱险渡', wen: 1000, priceWen: 1000, hours: 4, category: 'travel', desc: '封江戒严或追缉之下撬开暗舱潜渡' },
+    slum_sleep: { id: 'slum_sleep', name: '破庙歇脚·扛包赚食', wen: 0, priceWen: 0, hours: 3, category: 'survival', desc: '不花铜钱歇 3 时辰恢复 6 点精力，偶尔受点风寒' },
+    ginger_soup: { id: 'ginger_soup', name: '热辣姜汤', wen: 7, priceWen: 7, hours: 0, category: 'food', desc: '喝一碗驱散寒气，提振精神' },
+    hot_noodles: { id: 'hot_noodles', name: '阳春热面', wen: 8, priceWen: 8, hours: 0, category: 'food', desc: '热腾腾一碗汤面，恢复 4 点精力与 8 点气血' },
+    plain_noodles: { id: 'plain_noodles', name: '阳春热面', wen: 8, priceWen: 8, hours: 0, category: 'food', desc: '热腾腾一碗汤面，恢复 4 点精力与 8 点气血' },
+    coarse_cake: { id: 'coarse_cake', name: '糙米干粮饼', wen: 15, priceWen: 15, hours: 0, category: 'pack_food', slotType: 'pack', desc: '顶饿干粮，恢复 2 点精力与 3 点气血' },
+    teahouse_probe: { id: 'teahouse_probe', name: '茶馆请茶打听', wen: 20, priceWen: 20, hours: 0, category: 'intel', desc: '请茶客喝碗浓茶，打听渡口最新消息' },
+    calm_ferry: { id: 'calm_ferry', name: '官渡过江船票', wen: 25, priceWen: 25, hours: 2, category: 'travel', desc: '渡口解封后坐稳当官船过江的船钱' },
+    bruise_plaster: { id: 'bruise_plaster', name: '跌打散瘀敷药', wen: 25, priceWen: 25, hours: 1, category: 'medicine', slotType: 'pack', desc: '立刻治好右脚踝扭伤，并恢复 12 点气血' },
+    inn_bunk: { id: 'inn_bunk', name: '客栈大通铺', wen: 30, priceWen: 30, hours: 3, category: 'lodging', desc: '睡 3 时辰回满 10 点精力，恢复 10 点气血' },
+    coarse_grind: { id: 'coarse_grind', name: '河滩粗磨刀口', wen: 35, priceWen: 35, hours: 1, category: 'smith', desc: '花 1 时辰磨去随身兵刃大半磨损（最低磨到 15）' },
+    wound_salve: { id: 'wound_salve', name: '金疮止血药', wen: 60, priceWen: 60, hours: 3, category: 'medicine', slotType: 'pack', desc: '外敷刀剑皮肉外伤，放入行囊备用' },
+    coarse_chopper: { id: 'coarse_chopper', name: '粗铁柴刀', wen: 90, priceWen: 90, hours: 0, category: 'weapon', slotType: 'pendant', maxLoad: 18, desc: '防身粗铁刀（承重 18），接重刀容易震伤手腕' },
+    inn_quiet_room: { id: 'inn_quiet_room', name: '客栈独院客房', wen: 120, priceWen: 120, hours: 4, category: 'lodging', desc: '睡 4 时辰回满精力、恢复 20 点气血并减轻 5 点内伤' },
+    inn_suite: { id: 'inn_suite', name: '客栈独院客房', wen: 120, priceWen: 120, hours: 4, category: 'lodging', desc: '睡 4 时辰回满精力、恢复 20 点气血并减轻 5 点内伤' },
+    cleanse_decoction: { id: 'cleanse_decoction', name: '活血化瘀汤', wen: 150, priceWen: 150, hours: 1, category: 'medicine', slotType: 'pack', desc: '热汤药下肚，消除 20 点体内暗伤并清解余毒' },
+    fine_decoction: { id: 'fine_decoction', name: '活血化瘀汤', wen: 150, priceWen: 150, hours: 1, category: 'medicine', slotType: 'pack', desc: '热汤药下肚，消除 20 点体内暗伤并清解余毒' },
+    blade_reforge: { id: 'blade_reforge', name: '铁铺开炉精修', wen: 250, priceWen: 250, hours: 4, category: 'smith', desc: '重新入炉淬火校直，彻底修复刀剑暗伤' },
+    standard_saber: { id: 'standard_saber', name: '凡铁制式腰刀', wen: 800, priceWen: 800, hours: 0, category: 'weapon', slotType: 'pendant', maxLoad: 35, desc: '厚背百锻腰刀（承重 35），结实耐用好劈砍' },
+    broker_license: { id: 'broker_license', name: '官发青溪牙帖', wen: 1000, priceWen: 1000, hours: 2, category: 'license', desc: '县衙红印凭证，风声 29 以内差役不敢勒索铜钱' },
+    smuggle_cabin: { id: 'smuggle_cabin', name: '封江暗舱偷渡', wen: 1000, priceWen: 1000, hours: 4, category: 'travel', desc: '封航戒严或被追查时花重金躲进暗舱过江' },
   });
 
   const CN_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -348,6 +355,7 @@
     SEASON_NAMES,
     DOMAIN_NAMES,
     DOMAINS,
+    BANNED_OBSCURE_WORDS,
     PRICE_TABLE,
     intToClassical,
     formatClassicalSilver,

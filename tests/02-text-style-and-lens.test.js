@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
+const C = require('../src/constants');
 const S = require('../src/schemas');
 const TB = require('../src/text_bank');
 const LP = require('../src/lens_projector');
@@ -33,7 +34,6 @@ test('ZERO second-person "你" across entire text bank, encounters, engine prose
   const violations = allDataStrings.filter((s) => /你/.test(s));
   assert.deepEqual(violations, [], 'Found forbidden second-person 你 in data strings');
 
-  // Also scan source files (stripping JS comments) for any accidental "你" in UI/engine literals!
   const filesToCheck = [
     'index.html',
     'src/constants.js',
@@ -43,11 +43,11 @@ test('ZERO second-person "你" across entire text bank, encounters, engine prose
     'src/encounters_data.js',
     'src/mechanics.js',
     'src/engine.js',
+    'src/icons.js',
     'src/ui.js',
   ];
   for (const rel of filesToCheck) {
     const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    // Remove lines that are regex checks like /你/.test(...) or comments
     const cleaned = raw
       .split('\n')
       .filter((line) => !line.trim().startsWith('//') && !line.trim().startsWith('*') && !line.includes('/你/'))
@@ -56,7 +56,8 @@ test('ZERO second-person "你" across entire text bank, encounters, engine prose
   }
 });
 
-test('ZERO Arabic digits [0-9] in narrative clauses, encounters prose, and classical HUD strip', () => {
+test('Plain-spoken wuxia style: ZERO banned obscure/roundabout words across entire codebase & data', () => {
+  assert.ok(Array.isArray(C.BANNED_OBSCURE_WORDS) && C.BANNED_OBSCURE_WORDS.length >= 20);
   assert.ok(TB.SENSORY_LEADS.length >= 64, `Expected >=64 sensory leads, got ${TB.SENSORY_LEADS.length}`);
   const totalTrueLens = Object.values(TB.LENS_CLAUSES).reduce((n, arr) => n + arr.length, 0);
   const totalIllusions = Object.values(TB.ILLUSION_CLAUSES).reduce((n, arr) => n + arr.length, 0);
@@ -65,22 +66,46 @@ test('ZERO Arabic digits [0-9] in narrative clauses, encounters prose, and class
 
   for (const lead of TB.SENSORY_LEADS) {
     const chk = LP.checkNarrativeStyle(lead.text);
-    assert.equal(chk.valid, true, `Invalid style in lead ${lead.id}: ${lead.text}`);
+    assert.equal(chk.valid, true, `Obscure word or 你 in lead ${lead.id}: ${lead.text} (${chk.bannedWords.join(',')})`);
   }
 
   for (const list of Object.values(TB.LENS_CLAUSES)) {
     for (const item of list) {
-      assert.equal(LP.checkNarrativeStyle(item.text).valid, true, `Invalid style in ${item.id}`);
+      const chk = LP.checkNarrativeStyle(item.text);
+      assert.equal(chk.valid, true, `Obscure word or 你 in ${item.id}: ${chk.bannedWords.join(',')}`);
     }
   }
 
   for (const enc of ED.ALL_ENCOUNTERS) {
-    assert.equal(LP.checkNarrativeStyle(enc.intro_prose).valid, true, `Arabic digit or 你 in ${enc.id} intro_prose`);
+    const chk = LP.checkNarrativeStyle(enc.intro_prose);
+    assert.equal(chk.valid, true, `Obscure word or 你 in ${enc.id} intro_prose: ${chk.bannedWords.join(',')}`);
   }
 
+  // Scan all runtime files (excluding BANNED_OBSCURE_WORDS list definition in constants.js)
+  const filesToScan = [
+    'index.html',
+    'style.css',
+    'src/schemas.js',
+    'src/text_bank.js',
+    'src/lens_projector.js',
+    'src/encounters_data.js',
+    'src/mechanics.js',
+    'src/engine.js',
+    'src/icons.js',
+    'src/ui.js',
+  ];
+  for (const rel of filesToScan) {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const banned of C.BANNED_OBSCURE_WORDS) {
+      assert.equal(text.includes(banned), false, `Banned obscure term "${banned}" found in ${rel}`);
+    }
+  }
+
+  // Clear Arabic digits are explicitly allowed & present in status summary
   const env = ENG.createNewGame({ seed: 101, startWen: 1425 });
   const strip = LP.buildStatusStrip(env.actor, env.clock, env.ledger);
-  assert.equal(LP.checkNarrativeStyle(strip).valid, true, `Status strip leaked digits or 你: ${strip}`);
+  assert.equal(LP.checkNarrativeStyle(strip).valid, true, `Status strip failed plain style check: ${strip}`);
+  assert.ok(/1425/.test(strip), 'Plain status strip should display clear Arabic numbers');
 });
 
 test('LRU(15) deduplication, CadenceAlternator, and LensProjector domain refraction (医明匠盲)', () => {
@@ -139,6 +164,7 @@ test('Offline file:// UMD bundle loads cleanly in simulated browser window & leg
     'src/encounters_data.js',
     'src/mechanics.js',
     'src/engine.js',
+    'src/icons.js',
     'src/ui.js',
   ];
   for (const rel of scriptOrder) {
@@ -148,14 +174,32 @@ test('Offline file:// UMD bundle loads cleanly in simulated browser window & leg
 
   assert.equal(typeof sandbox.Jianghu.createNewGame, 'function');
   assert.equal(typeof sandbox.Jianghu.LensProjector, 'function');
+  assert.equal(typeof sandbox.Jianghu.icon, 'function');
+  assert.ok(sandbox.Jianghu.icon('sword').startsWith('<svg'));
   assert.equal(sandbox.Jianghu.ALL_ENCOUNTERS.length, 25);
 
-  // Verify every static getElementById in src/ui.js exists in index.html, and all script/css href/src resolve on disk
+  // Verify all 5 pixel art assets & dark-night gilded CSS classes exist
+  const requiredPixelAssets = [
+    'assets/logo.png',
+    'assets/heroes.png',
+    'assets/village.png',
+    'assets/places.png',
+    'assets/mist.png',
+  ];
+  for (const assetRel of requiredPixelAssets) {
+    assert.equal(fs.existsSync(path.join(ROOT, assetRel)), true, `Missing pixel art asset ${assetRel}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  for (const selector of ['#0b1020', 'assets/mist.png', 'assets/heroes.png', 'assets/village.png', '.frame', '.corner', '.opponent', '.task']) {
+    assert.equal(css.includes(selector), true, `Missing dark-night gilded pixel selector "${selector}" in style.css`);
+  }
+
+  // Verify static root IDs exist in index.html & dynamic modal IDs are accounted for
   const uiSrc = fs.readFileSync(path.join(ROOT, 'src/ui.js'), 'utf8');
-  const dynamicIds = new Set(['chk-casual-mode', 'btn-manual-save', 'btn-manual-load']);
+  const dynamicModalIds = new Set(['prelude-name-input', 'profile-name-input', 'ins-name-input', 'ins-motto-input']);
   const idMatches = [...uiSrc.matchAll(/getElementById\('([^']+)'\)/g)].map((m) => m[1]);
   for (const id of idMatches) {
-    if (!dynamicIds.has(id)) {
+    if (!dynamicModalIds.has(id)) {
       assert.equal(html.includes(`id="${id}"`), true, `Missing id="${id}" in index.html`);
     }
   }

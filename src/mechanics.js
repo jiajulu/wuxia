@@ -57,14 +57,15 @@
       if (activeSkill.tier === 1 && activeSkill.xp >= 100) {
         activeSkill.tier = 2;
         activeSkill.xp = 100;
-        S.recordReputationEntry(envelope.ledger, '瓦舍说书', '茶棚闲话提及青溪渡新出一位手艺小成的人物');
+        actor.unread_insights = (actor.unread_insights || 0) + 1;
+        S.recordReputationEntry(envelope.ledger, '瓦舍说书', '茶馆闲聊提起青溪渡新出了一位手艺精通的人物');
         const tpl = TB.ORTHODOX_SKILLS[activeSkill.id];
         if (tpl && tpl.unlock_op_at_tier2 && !actor.unlocked_operators.includes(tpl.unlock_op_at_tier2)) {
           actor.unlocked_operators.push(tpl.unlock_op_at_tier2);
           const opMeta = TB.OPERATORS_CATALOG[tpl.unlock_op_at_tier2];
-          events.push('贯通小成：我在实战磨砺间悟透《' + activeSkill.name + '》堂奥，提炼出跨界元算子【' + (opMeta ? opMeta.name : '') + '】！');
+          events.push('【技艺精进】《' + activeSkill.name + '》升至正统 2 阶，并领悟跨行当算子【' + (opMeta ? opMeta.name : '') + '】（可在【技艺】页装配）！');
         } else {
-          events.push('炉火纯青：《' + activeSkill.name + '》精进至正统二阶！');
+          events.push('【技艺精进】《' + activeSkill.name + '》升至正统 2 阶！');
         }
       }
       return events;
@@ -95,7 +96,8 @@
           is_custom_named: false,
         };
         actor.skills.push(newSkill);
-        S.recordReputationEntry(envelope.ledger, '瓦舍说书', '渡口夜雨间传闻有白身苦汉于生死关头自悟野路奇招');
+        actor.unread_insights = (actor.unread_insights || 0) + 1;
+        S.recordReputationEntry(envelope.ledger, '瓦舍说书', '渡口传闻有外乡人在实战摸爬滚打中自己悟出了实用野路招数');
         envelope.pending_inscription = {
           kind: 'wild_skill',
           target_id: newSkill.id,
@@ -104,7 +106,7 @@
           default_motto: wildTpl.default_motto,
           random_names: wildTpl.random_names,
         };
-        events.push('绝处自悟：连番生死摩擦之下，我于草莽间摸索出野路子初术《' + newSkill.name + '》（带躁进瑕疵【' + wildTpl.flaw_label + '】），可为其铭刻名号！');
+        events.push('【实战自悟】几番摸爬滚打下来，我琢磨出野路子技艺《' + newSkill.name + '》（附小毛病【' + wildTpl.flaw_label + '】），可为它起个顺手名字！');
       }
     }
     return events;
@@ -390,19 +392,34 @@
     }
     state.next_enemy_intent = chosen;
 
+    // Plain-spoken pre-beat intent warning for UI .opponent overlay
+    const myEye = S.getEffectiveEye(envelope.actor, 'martial');
+    const counterHints = {
+      rush: '用【横刀格挡】可克制',
+      parry: '用【虚晃变招】可破防',
+      feint: '用【猛扑抢攻】可克制',
+      reposition: '正要后退，可【猛扑抢攻】贴近',
+    };
+    if (myEye >= state.enemy.eye || state.enemy.flaw >= 1) {
+      const rawTell = (tpl.enemy.tells && tpl.enemy.tells[chosen]) || (state.enemy.name + '准备出招');
+      state.intent_warning = rawTell + '！' + (counterHints[chosen] || '');
+    } else {
+      state.intent_warning = state.enemy.name + '招式老辣（眼力 ' + state.enemy.eye + ' 高于我的 ' + myEye + '），看不清起手虚实，建议先格挡或试探！';
+    }
+
     // OP-05 听微知著 pre-beat perception guardrail!
     state.op05_hint = null;
     if (S.hasMountedOperator(envelope.actor, 'martial', 'OP-05')) {
       if (validMoves.length >= 3) {
         const wrongOptions = validMoves.filter((m) => m !== chosen);
         const ruledOut = rng.pick(wrongOptions);
-        const moveNames = { rush: '莽扑抢攻', parry: '横刃硬架', feint: '虚晃变招', reposition: '抽步抢位' };
-        state.op05_hint = '听微知著：细辨其呼吸肩势，彼绝非蓄意【' + moveNames[ruledOut] + '】。';
+        const moveNames = { rush: '猛扑抢攻', parry: '横刀格挡', feint: '虚晃变招', reposition: '调整步位' };
+        state.op05_hint = '【听微知著】看呼吸步法，对手这回合肯定不会用【' + moveNames[ruledOut] + '】。';
       } else {
         // <= 2 valid moves guardrail: ONLY tendency word, NEVER 100% deterministic exclusion!
         state.op05_hint = (chosen === 'rush' || chosen === 'feint')
-          ? '听微知著：敌势退无可退，气机似偏于进逼奇袭。'
-          : '听微知著：敌势紧绷收敛，气机似在守御虚实之间。';
+          ? '【听微知著】对手退路已尽，气机似偏于主动抢攻或虚晃。'
+          : '【听微知著】对手架势收敛，气机似在防守格挡与变招之间。';
       }
     }
 
@@ -626,10 +643,10 @@
           state.enemy.edge_wear = S.clamp(state.enemy.edge_wear + reflectShock, 0, 100);
           state.enemy.hp = Math.max(0, state.enemy.hp - Math.ceil(reflectShock * 0.8));
           state.enemy.flaw += 1;
-          beatLines.push('顺势借力：我顺着来刃狂猛冲势斜引一卸，将其蛮劲反震回其刀口与腕骨，敌势大乱再添破绽！');
+          beatLines.push('【顺势借力】我顺着来刀猛劲斜引一卸，把力道反震回对手刀口与手腕，震得对手再添破绽！');
         } else {
           state.enemy.hp = Math.max(0, state.enemy.hp - Math.floor(myPower * 0.45));
-          beatLines.push('我沉腕硬架格开莽扑，震得对手脚步虚浮露出一隙破绽。');
+          beatLines.push('我稳稳横刀格挡架开猛攻，震得对手脚步发虚露出 1 层破绽。');
         }
       } else if (action === 'feint' && enemyMove === 'parry') {
         // OP-02 藏锋示弱 check
@@ -638,14 +655,14 @@
           if (myDeceive >= state.enemy.eye) {
             state.enemy.flaw += 1;
             state.enemy.hp = Math.max(0, state.enemy.hp - Math.floor(myPower * 0.7));
-            beatLines.push('藏锋示弱：我故意卖个踉跄破绽骗开其铁桶封架，反手削中空门，敌连露破绽！');
+            beatLines.push('【藏锋示弱】我假装脚滑骗开对手防守，反手一刀削中空当，对手连露破绽！');
           } else {
             state.self_flaw += 1;
-            beatLines.push('我欲藏锋示弱诱敌，却被对手老辣目光一眼看穿，自身反滞半拍！');
+            beatLines.push('我想装弱骗招，却被对手老辣眼神看穿，自己反而慢了半拍！');
           }
         } else {
           state.enemy.hp = Math.max(0, state.enemy.hp - Math.floor(myPower * 0.55));
-          beatLines.push('我虚晃变招绕过其死板封架，切入侧翼迫其露出破绽！');
+          beatLines.push('我虚晃一招绕过对手死板格挡，切入侧面打中一记！');
         }
       } else if (action === 'rush' && enemyMove === 'feint') {
         const mult = usingOp04 ? 2.0 : 1.15;
@@ -656,8 +673,8 @@
           weapon.edge_wear = S.clamp((weapon.edge_wear || 0) + (hasSkewedFlaw ? 11 : 5), 0, 100);
         }
         beatLines.push(usingOp04
-          ? '孤注破釜！我自断退路倾尽全力迎头抢劈，一举撞碎对手花哨虚招！'
-          : '我不理会对手花哨虚晃，踏步莽扑直捣中宫，重重劈实！');
+          ? '【孤注破釜】我拼上全部力气迎头猛劈，一举砸碎对手花哨虚招！'
+          : '我不理会对手花哨虚晃，大步抢进正面重重劈中！');
       }
     } else if (counteredByEnemy) {
       state.self_flaw += 1;
@@ -666,18 +683,18 @@
         if (state.enemy.edge_wear >= 100) dmg = Math.floor(dmg * 0.65);
         actor.hp = Math.max(0, actor.hp - dmg);
         actor.internal_trauma = S.clamp(actor.internal_trauma + 4, 0, 100);
-        beatLines.push('我变招未老便被对手悍然莽扑撞破中门，胸肋结结实实受了一记重击！');
+        beatLines.push('我虚晃变招还没使完就被对手正面猛攻撞破，胸口结结实实挨了一下！');
       } else if (enemyMove === 'parry') {
         const recoil = Math.max(5, Math.floor(state.enemy.attack_force * 0.4));
         actor.hp = Math.max(0, actor.hp - recoil);
         if (!weapon.isBare) {
           weapon.edge_wear = S.clamp((weapon.edge_wear || 0) + (hasSkewedFlaw ? 14 : 8), 0, 100);
         }
-        beatLines.push('我莽扑抢攻正撞上对手铜墙铁壁般的封架，反震之力令虎口发麻！');
+        beatLines.push('我猛扑抢攻正好撞在对手严密格挡上，反震得虎口发麻！');
       } else if (enemyMove === 'feint') {
         const dmg = Math.max(7, Math.floor(state.enemy.attack_force * 0.65));
         actor.hp = Math.max(0, actor.hp - dmg);
-        beatLines.push('我凝神硬架却中了对手声东击西之计，肋下空当被斜刺划开血口！');
+        beatLines.push('我专心死守格挡却中了对手虚招，肋下空当被划出一道伤口！');
       }
     } else {
       // Neutral clash or reposition
@@ -873,7 +890,7 @@
         S.recordNpcImprint(envelope.ledger, tpl.npc_id, null, -10, -15, envelope.clock.tick);
       }
       const xpNotes = grantDomainExperience(envelope, state.domain, 15, 1);
-      const failMsg = '断症失准！汤药下去病家反而吐逆不止，我赔尽颜面分文未取，更添一肚子郁火暗伤。';
+      const failMsg = '看走了眼！药喝下去病人反而呕吐不止，我丢了脸面一文钱没拿到，还窝了一肚子闷气。';
       finishEncounterCleanly(envelope, failMsg, xpNotes);
       return { ok: true, finished: true, outcome: 'misdiagnosed', prose: failMsg };
     }
@@ -887,7 +904,7 @@
         S.recordNpcImprint(
           envelope.ledger,
           tpl.npc_id,
-          { tag: tpl.title + '暗门', detail: '在' + tpl.title + '贪图快钱留下隐患', weight: 70 },
+          { tag: tpl.title + '留患', detail: '在' + tpl.title + '贪图快钱留下隐患', weight: 70 },
           -8,
           -22,
           envelope.clock.tick
@@ -898,7 +915,7 @@
         {
           category: dark.category,
           hidden_flaw_tag: dark.hidden_flaw_tag,
-          surface_grade: '表象立竿见影',
+          surface_grade: '表面暂时压住',
           created_decade: envelope.clock.decade_index,
           trigger_decade: envelope.clock.decade_index + (dark.delay_decades || 4),
           gc_exempt: true,
@@ -906,7 +923,7 @@
         },
         envelope.clock.decade_index
       );
-      S.recordReputationEntry(envelope.ledger, '门派恩仇录', '杏林暗记有人以虎狼药强压沉疴，恐结药怨后患');
+      S.recordReputationEntry(envelope.ledger, '门派恩仇录', '同行暗记有人用猛药硬压重病骗钱，迟早惹出祸事');
       const xpNotes = grantDomainExperience(envelope, state.domain, 20, 1);
       finishEncounterCleanly(envelope, dark.prose, xpNotes);
       return { ok: true, finished: true, outcome: 'dark_door_planted', prose: dark.prose };
@@ -991,8 +1008,8 @@
             envelope.delayed_queue,
             {
               category: 'HeirloomFlaw',
-              hidden_flaw_tag: '冷隔暗裂传世隐患',
-              surface_grade: '寒光凛冽似无瑕',
+              hidden_flaw_tag: '夹灰暗裂兵器隐患',
+              surface_grade: '表面光亮如新',
               created_decade: envelope.clock.decade_index,
               trigger_decade: envelope.clock.decade_index + 5,
               gc_exempt: true,
@@ -1000,7 +1017,7 @@
             },
             envelope.clock.decade_index
           );
-          prose += '我暗中在铁胎腹内留下一线外人难察的冷隔暗伤，多赚一笔黑心厚利。';
+          prose += '我暗中在铁胎内部留下一道外人看不出的夹灰暗伤，多赚了一笔 160 文黑心钱。';
         }
         if (tpl.npc_id) {
           S.recordNpcImprint(
